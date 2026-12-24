@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domain 1: Data Preparation for ML and AI // MLA-C02 Study Guide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='2' y='13' fill='%2300ff41' font-family='monospace' font-size='13'%3E%3E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <div class="dither-layer"></div>
+  <div class="scanlines"></div>
+  <div class="container standalone-domain">
+    <nav class="standalone-nav">
+      <a class="back-link" href="index.html">[&lt;&lt; BACK TO INDEX]</a>
+      <span class="exam-tag">MLA-C02 // DOMAIN 1 [28%]</span>
+    </nav>
+    <h1 class="domain-page-title">Domain 1: Data Preparation for ML and AI [28%]</h1>
+    <div class="part-content">
+      <div class="callout scope-note">
+        <span class="callout-badge">[SCOPE NOTE]</span>
+        <p><strong>Scope &amp; Quota Note:</strong> Throughput figures, buffer limits, and API quotas reflect standard AWS defaults and can vary by Region, engine version, or account quota adjustments.</p>
+      </div>
+      <details class="section" data-task="Task 1.1">
+        <summary>Task 1.1: Collect and Store Data</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="1.1.1">
+              <summary>1.1.1 Core Storage Services</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>AWS Service</th><th>Pick This When... (Official Exam Trigger)</th><th>Key Specs &amp; Configuration Rules</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Amazon S3</strong></td><td>Default ML data lake for unstructured/multimodal datasets (images, audio, raw text), training artifacts, and cross-service integration.</td><td>Up to 5 TB/object; 11 nines durability. Use <strong>S3 Intelligent-Tiering</strong> or <strong>Glacier</strong> for lifecycle cost tiering, and <strong>S3 Object Lock (WORM)</strong> for regulatory compliance.</td></tr>
+                      <tr><td><strong>S3 Express One Zone</strong></td><td>Distributed training or inference requires <strong>single-digit-ms object latency</strong> and high request rates.</td><td>Single-AZ directory buckets; trades multi-AZ resilience for ultra-low latency.</td></tr>
+                      <tr><td><strong>Amazon EBS</strong></td><td>A <strong>single</strong> compute/training instance needs low-latency, high-IOPS block storage or local scratch disk.</td><td><strong><code>gp3</code></strong> (default SSD; decouples IOPS/throughput from size), <strong><code>io2</code></strong> (sustained high IOPS), <strong><code>st1</code></strong> (sequential HDD throughput; non-bootable).</td></tr>
+                      <tr><td><strong>Amazon EFS</strong></td><td><strong>Multiple</strong> Linux training instances, containers, or SageMaker Studio spaces need concurrent <strong>POSIX</strong> shared filesystem access over NFS.</td><td>Multi-AZ with elastic auto-scaling.</td></tr>
+                      <tr><td><strong>Amazon FSx for Lustre</strong></td><td>Distributed HPC or multi-GPU training demands <strong>sub-millisecond parallel throughput</strong> backed directly by an S3 data lake.</td><td>Preferred over EFS when scenarios emphasize maximum distributed GPU training throughput linked to S3.</td></tr>
+                      <tr><td><strong>Amazon RDS / Aurora</strong></td><td>Structured relational metadata requiring strict schemas, <strong>ACID transactions</strong>, and complex SQL joins.</td><td>Store structured metadata/URIs here rather than large binary media.</td></tr>
+                      <tr><td><strong>Amazon DynamoDB</strong></td><td><strong>Single-digit-ms key-value or document lookups</strong> at high concurrency (inference state, feature lookups, agent session memory).</td><td>Serverless; native <strong>TTL</strong> expiration; <strong>400 KB max item limit</strong> (attribute names + values).</td></tr>
+                      <tr><td><strong>Amazon OpenSearch Service</strong></td><td>Full-text lexical search (<strong>BM25</strong>), fuzzy matching, log analytics, or hybrid lexical + semantic search.</td><td>Available in Managed Clusters and Serverless modes.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Capacity &amp; Scalability Troubleshooting</span>
+                  <ul>
+                    <li><strong>S3 <code>503 SlowDown</code> throttling:</strong> S3 typically sustains <strong>3,500 PUT/COPY/POST/DELETE</strong> and <strong>5,500 GET/HEAD</strong> requests/sec per partitioned prefix. Fix by distributing keys across multiple prefixes, batching tiny files (or moving hot prefixes to <strong>S3 Express One Zone</strong>), and adding exponential backoff.</li>
+                    <li><strong>S3 hidden storage bloat:</strong> Configure <strong>S3 Lifecycle rules</strong> to abort incomplete multipart uploads and transition cold training datasets to lower-cost tiers.</li>
+                    <li><strong>DynamoDB <code>ProvisionedThroughputExceededException</code>:</strong> Caused by under-provisioned RCU/WCU or hot partition keys. Switch to <strong>On-Demand</strong> capacity for unpredictable spikes, enable Auto Scaling, add <strong>DAX</strong> for read-heavy hot keys, or apply write sharding to raise partition key cardinality.</li>
+                    <li><strong>EBS I/O bottlenecks:</strong> Modify volume type/size/IOPS online via Elastic Volumes (e.g., migrate <code>gp2</code> to <code>gp3</code> to scale IOPS independently of volume size, or upgrade to <code>io2</code>).</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>EBS Multi-Attach vs. Shared Filesystem:</strong> EBS Multi-Attach (supported on <code>io1</code> and <code>io2</code> within a single AZ) lacks built-in file locking and corrupts standard filesystems (like XFS/ext4) without a cluster-aware filesystem. Pick <strong>Amazon EFS</strong> (or <strong>FSx for Lustre</strong>) for multi-instance shared file access.</li>
+                    <li><strong>Binary Media in DynamoDB or RDS:</strong> Because DynamoDB enforces a 400 KB item cap and RDBMS blobs bloat memory/backups, store raw images/audio/video in <strong>Amazon S3</strong> and keep only the <strong>S3 URI + metadata</strong> in DynamoDB or RDS.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.1.2">
+              <summary>1.1.2 Streaming Ingestion</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>AWS Service</th><th>Pick This When... (Official Exam Trigger)</th><th>Key Specs &amp; Configuration Rules</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Amazon Data Firehose</strong></td><td>Near-real-time, <strong>minimal-admin delivery</strong> straight into S3, Redshift, OpenSearch, or Snowflake without custom consumer code or replay.</td><td>Supports inline AWS Lambda transforms and native <strong>Parquet / ORC</strong> conversion; buffers by size and interval.</td></tr>
+                      <tr><td><strong>Amazon Kinesis Data Streams (KDS)</strong></td><td><strong>Sub-second latency</strong>, per-partition-key ordering, multiple independent consumers, or stream replay.</td><td>Retention from 24 hours (default) up to 365 days; 1 MB max record payload.</td></tr>
+                      <tr><td><strong>Managed Service for Apache Flink</strong></td><td><strong>Stateful real-time stream processing</strong> (sliding/tumbling windows, watermarks, stream-to-stream joins, continuous SQL/ML features) over KDS or MSK.</td><td>Maintains fault-tolerant application state across events, unlike stateless Lambda triggers.</td></tr>
+                      <tr><td><strong>Amazon MSK (Managed Kafka)</strong></td><td>Migrating existing Apache Kafka workloads, needing Kafka APIs/Connect/Schema Registry, payloads above KDS's 1 MB cap, or Kafka log compaction.</td><td>Choose <strong>MSK Serverless</strong> for variable traffic with minimal cluster sizing overhead.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Capacity &amp; Scalability Troubleshooting</span>
+                  <ul>
+                    <li><strong>KDS <code>ProvisionedThroughputExceededException</code> (HTTP 400):</strong> Triggered when writes exceed <strong>1 MB/s or 1,000 records/s per shard</strong> or reads exceed <strong>2 MB/s per shard</strong>.
+                      <ul>
+                        <li><em>Volume spike fix:</em> Switch to <strong>KDS On-Demand</strong> mode or split shards (resharding).</li>
+                        <li><em>Hot shard fix:</em> Use higher-cardinality partition keys (or uniform record distribution) with client-side exponential backoff.</li>
+                      </ul>
+                    </li>
+                    <li><strong>KDS rising <code>GetRecords.IteratorAgeMilliseconds</code> (consumer lag):</strong> Standard consumers share a shard's 2 MB/s and 5 read TPS budget. Enable <strong>Enhanced Fan-Out (EFO)</strong> to allocate a dedicated <strong>2 MB/s HTTP/2 push pipe</strong> per consumer per shard.</li>
+                    <li><strong>Firehose small-file proliferation in S3:</strong> Increase buffer size (e.g., 64–128 MB) and buffer interval (up to 900 seconds); enable dynamic partitioning only when partition throughput justifies file sizes.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>KDS On-Demand and Hot Partition Keys:</strong> KDS On-Demand auto-scales shard count for aggregate traffic, but a heavily skewed partition key still bottlenecks a single shard's 1 MB/s / 1,000 records/s limit.</li>
+                    <li><strong>Custom KDS Consumers Just for S3 Archival:</strong> When an architecture needs both real-time ML inference and S3 archival, attach <strong>Data Firehose</strong> directly as a KDS consumer instead of maintaining custom Lambda/EC2 S3 writers. Also note that <code>PutRecords</code> does not enforce intra-batch record ordering if partial retries occur.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.1.3">
+              <summary>1.1.3 Data Formats &amp; Multi-Source Merging</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Data Format Decision Rules</span>
+                  <ul>
+                    <li><strong>Apache Parquet:</strong> Default AWS analytics and ML training format (Athena, Glue, EMR Spark, SageMaker, Feature Store Offline Store) for column pruning, predicate pushdown, splittable compression (Snappy/ZSTD), and reduced S3 scan costs.</li>
+                    <li><strong>Apache ORC:</strong> Preferred primarily for legacy Hive, Presto, or Trino pipelines on Amazon EMR needing Hive ACID or high ORC compression ratios.</li>
+                    <li><strong>JSON / JSON Lines (<code>.jsonl</code>):</strong> Standard for nested/semi-structured event streams, FM fine-tuning/customization datasets, and SageMaker Batch Transform / Bedrock Batch Inference inputs.</li>
+                    <li><strong>CSV / RecordIO-Protobuf:</strong> Use headerless CSV for small tabular datasets or SageMaker built-in algorithms requiring CSV; use <strong>RecordIO-Protobuf</strong> with <strong>SageMaker Pipe Mode</strong> for high-throughput streaming into built-in algorithms.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Multi-Source Merging Decision Rules</span>
+                  <ul>
+                    <li><strong>AWS Glue (Serverless Spark ETL):</strong> Pick for minimal operational overhead, automatic schema discovery (<strong>Glue Crawlers + Data Catalog</strong>), semi-structured schema resolution via <code>DynamicFrame</code> (<code>ResolveChoice</code>), and scheduled/event-driven ETL.</li>
+                    <li><strong>Amazon EMR (EC2 or EMR Serverless):</strong> Pick for granular Spark/cluster configuration, custom OS packages, non-Spark engines (Trino, Hive, HBase, Flink), GPU-accelerated Spark, or lower unit compute cost on sustained petabyte workloads using Spot/Reserved Instances.</li>
+                    <li><strong>Single-Node Python (AWS Lambda / Glue Python Shell / SageMaker Processing):</strong> Pick when datasets fit comfortably in single-instance memory (typically under 10 GB) to avoid distributed Spark startup latency and cost.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Capacity &amp; Scalability Troubleshooting</span>
+                  <ul>
+                    <li><strong>Small Files Problem (Glue OOM &amp; High Athena Scan Cost):</strong>
+                      <ul>
+                        <li><em>In Glue ETL:</em> Set <code>groupFiles="inPartition"</code> and <code>useS3ListImplementation=True</code> on <code>DynamicFrame</code> readers, or scale worker types (<code>G.1X</code> -&gt; <code>G.2X</code> / <code>G.4X</code> / <code>G.8X</code>).</li>
+                        <li><em>At Storage Layer:</em> Compact files into <strong>128 MB–1 GB Parquet</strong> blocks, or adopt <strong>Apache Iceberg</strong> tables with automated compaction.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Data Skew &amp; Join OOMs:</strong> Broadcast small lookup tables, salt skewed join keys, enable <strong>Glue Auto Scaling</strong> (and <strong>Glue Flex</strong> for non-time-critical batch jobs), and partition outputs by common query filter columns.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Gzip CSV/JSON vs. Parquet:</strong> A single large <code>.csv.gz</code> file is <strong>non-splittable</strong>, forcing a single Spark executor core to decompress it sequentially. Prefer splittable <strong>Parquet with Snappy or ZSTD</strong>.</li>
+                    <li><strong>Glue vs. EMR Trigger Phrases:</strong> <em>"Minimal operational overhead / Glue Data Catalog / schema inference"</em> points to <strong>AWS Glue</strong>; <em>"custom Spark tuning / Spot instances for sustained petabyte clusters"</em> points to <strong>Amazon EMR</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.1.4">
+              <summary>1.1.4 Scalable Vector Databases for AI &amp; RAG</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Vector Store</th><th>Pick This When... (Official Exam Trigger)</th><th>Key Trade-offs &amp; Tuning Levers</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Amazon OpenSearch Serverless</strong></td><td>Default for new RAG workloads needing <strong>hybrid search (BM25 + k-NN)</strong>, metadata pre-filtering, and serverless auto-scaling without shard administration.</td><td>Watch minimum OCU baseline costs on Classic collections vs. scale-to-zero / NextGen options.</td></tr>
+                      <tr><td><strong>OpenSearch Managed Clusters</strong></td><td>Predictable, <strong>steady high-QPS</strong> vector/hybrid traffic (lower unit cost) or granular shard, replica, <strong>UltraWarm/Cold</strong>, and binary quantization control.</td><td>Requires cluster sizing and index lifecycle management.</td></tr>
+                      <tr><td><strong>RDS / Aurora PostgreSQL (<code>pgvector</code>)</strong></td><td>Operational data already lives in Postgres, queries combine <strong>SQL relational joins + vector similarity</strong>, or embeddings require <strong>ACID transactional parity</strong> with business tables.</td><td>Enable <strong>Aurora Optimized Reads</strong> (local NVMe cache) when HNSW indexes outgrow instance RAM.</td></tr>
+                      <tr><td><strong>Amazon S3 Vectors</strong></td><td><strong>Lowest-cost, massive-scale vector storage</strong> (up to 2B vectors/index, 10,000 indexes/vector bucket, 11 nines durability, pay-per-query, no idle compute) with ~100 ms–1 s latency tolerance.</td><td>Ideal for cold/moderate-QPS RAG or hot/cold tiering alongside OpenSearch.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Capacity &amp; Scalability Troubleshooting</span>
+                  <ul>
+                    <li><strong><code>pgvector</code> Latency Cliffs:</strong> HNSW search degrades sharply when the graph exceeds RAM. Scale memory, enable <strong>Aurora Optimized Reads</strong>, apply half-precision/binary quantization, or tier cold vectors to S3 Vectors. For <code>IVFFlat</code>, build the index <em>after</em> loading representative data.</li>
+                    <li><strong>OpenSearch Post-Filtering Recall Drops:</strong> Filtering <em>after</em> k-NN retrieval can return fewer than <code>k</code> hits. Use <strong>efficient pre-filtering</strong> (Faiss/Lucene engines in OpenSearch).</li>
+                    <li><strong>S3 Vectors Ingestion &amp; High-QPS Crossover:</strong> Single-vector PUTs hit minimum billable write units (128 KB); batch vector writes during ingestion. At sustained tens of millions of monthly queries, per-query scan fees can exceed fixed OpenSearch capacity—move hot high-QPS indexes to OpenSearch.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>S3 Vectors Hybrid Search Nuance:</strong> While direct <strong>S3 Vectors</strong> API queries support BM25 full-text and hybrid search on configured metadata fields, <strong>S3 Vectors as a Bedrock Knowledge Base vector store</strong> is restricted to <strong>semantic search only</strong>. When a Bedrock Knowledge Base scenario requires hybrid keyword + vector retrieval (exact SKUs, error codes, legal citations), pick <strong>Amazon OpenSearch</strong>.</li>
+                    <li><strong>Traffic Pattern vs. Pricing Model:</strong> Spiky or archival RAG favors <strong>S3 Vectors</strong> (pay-per-query); steady high-concurrency QPS favors <strong>OpenSearch Managed Clusters</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.1.5">
+              <summary>1.1.5 Feature Ingestion &amp; Management (SageMaker Feature Store)</summary>
+              <div class="nested-content">
+                <p><em>(Covers Task 1.1 Feature Ingestion and Task 1.2 Feature Management)</em></p>
+                <div class="subsection">
+                  <span class="subsection-title">Official AWS Decision Rules</span>
+                  <ul>
+                    <li><strong>Mandatory Schema:</strong> Every Feature Group requires a <strong><code>RecordIdentifier</code></strong> feature and an <strong><code>EventTime</code></strong> feature.</li>
+                    <li><strong>Online Store Only:</strong> Low-latency real-time serving (<code>GetRecord</code> / <code>BatchGetRecord</code>) with no historical training requirement.
+                      <ul>
+                        <li><strong><code>Standard</code> / <code>Standard_V2</code>:</strong> General low-latency key-value lookup at scale.</li>
+                        <li><strong><code>InMemory</code> (ElastiCache for Valkey-backed):</strong> Sub-millisecond ultra-low latency and high throughput. <em>(Partial record updates via <code>UpdateRecord</code> require <code>Standard_V2</code> or <code>InMemory</code>.)</em></li>
+                      </ul>
+                    </li>
+                    <li><strong>Offline Store Only:</strong> Backed by <strong>S3 Parquet</strong> (cataloged in Glue Data Catalog or <strong>Apache Iceberg</strong> table format) for batch scoring, historical training, point-in-time joins, and lineage auditing.</li>
+                    <li><strong>Dual Store (Online + Offline):</strong> Standard production pattern when models require both real-time serving and historical retraining while preventing training-serving skew.</li>
+                    <li><strong>Ingestion Paths:</strong>
+                      <ul>
+                        <li><em>Streaming:</em> Kinesis / MSK -&gt; Managed Flink (or Lambda) -&gt; <code>PutRecord</code> / <code>UpdateRecord</code> (updates Online immediately; buffers asynchronously to Offline S3 within ~15 minutes).</li>
+                        <li><em>Batch / Backfill:</em> Glue / EMR / SageMaker Processing with Feature Store Spark Connector, <code>FeatureGroup.ingest()</code> (<code>max_workers</code>, <code>max_processes</code>), or <code>BatchWriteRecord</code>. Pass <code>TargetStores=["OfflineStore"]</code> on historical backfills to skip unneeded Online writes.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Capacity &amp; Scalability Troubleshooting</span>
+                  <ul>
+                    <li><strong>Backfill Throttling:</strong> Replace single-threaded <code>PutRecord</code> loops with the Spark Connector, multi-process <code>ingest()</code>, <code>BatchWriteRecord</code>, or direct <code>OfflineStore</code> targeting.</li>
+                    <li><strong>Online Store Bloat:</strong> Set <strong><code>TtlDuration</code></strong> (group-level or per-record) so records hard-delete at <code>EventTime + TtlDuration</code>.</li>
+                    <li><strong>Offline Store Small Parquet Files:</strong> High-frequency <code>PutRecord</code> traffic fragments S3 partitions; use the <strong>Apache Iceberg</strong> offline table format and run compaction.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>EventTime Ordering &amp; Sync Lag:</strong> Online Store retains only the <strong>latest <code>EventTime</code></strong> per <code>RecordIdentifier</code>. Ingesting a record with an older <code>EventTime</code> writes it solely to the append-only Offline Store and leaves Online unchanged. Offline visibility lags Online by up to ~15 minutes.</li>
+                    <li><strong>Over-Streaming Static Features:</strong> Split pipelines by velocity—populate slow-moving historical aggregates via batch (Glue/EMR) and stream only fast-changing session/window features via Kinesis + Flink.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 1.2">
+        <summary>Task 1.2: Perform Data Transformation, Feature Engineering, and Pre-Processing</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="1.2.1">
+              <summary>1.2.1 Batch &amp; Visual ETL Tools</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>AWS Tool</th><th>Pick This When... (Official Exam Trigger)</th><th>Key Pipeline Quirks</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>SageMaker Data Wrangler</strong> <em>(in SageMaker Canvas)</em></td><td>ML-specific interactive prep (300+ transforms), <strong>Data Quality and Insights Report</strong> (target leakage/anomalies), <strong>SMOTE/class balancing</strong>, and native export to Feature Store or SageMaker Pipelines.</td><td>Lives inside <strong>SageMaker Canvas</strong>; exports <code>.flow</code> files to run at scale as <strong>SageMaker Processing Jobs</strong>.</td></tr>
+                      <tr><td><strong>AWS Glue DataBrew</strong></td><td>No-code visual data cleaning (250+ transforms), profiling, deduplication, Z-score outlier handling, and PII masking/hashing for analysts without writing Spark code.</td><td>Splits <strong>Profile Jobs</strong> (statistics/nulls/correlations) from <strong>Recipe Jobs</strong> (transformation execution to S3).</td></tr>
+                      <tr><td><strong>AWS Glue ETL</strong></td><td>Serverless, code-first (<strong>PySpark / Scala</strong>) batch or micro-batch ETL integrated with Glue Data Catalog.</td><td>Zero cluster management; auto-scales DPUs.</td></tr>
+                      <tr><td><strong>Apache Spark on EMR</strong></td><td>Custom cluster/OS dependencies, fine-grained Spark tuning, or lowest sustained petabyte compute cost on Spot/Reserved EC2.</td><td>Full control over Spark/YARN/EC2 lifecycle.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Class Balancing in Visual Tools:</strong> Glue DataBrew lacks native SMOTE/oversampling for imbalanced ML targets—pick <strong>SageMaker Data Wrangler</strong>.</li>
+                    <li><strong>Batch vs. Streaming Scope:</strong> Neither Data Wrangler nor DataBrew processes continuous real-time streams; use Lambda, Glue Streaming, EMR Spark Streaming, or Managed Flink.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.2.2">
+              <summary>1.2.2 Streaming Data Transformations</summary>
+              <div class="nested-content">
+                <ul>
+                  <li><strong>Pick AWS Lambda</strong> for <strong>stateless, lightweight per-record</strong> transforms (JSON parsing, field normalization, schema checks, lightweight enrichment) on Kinesis, Firehose, or MSK within Lambda's 15-minute / 10 GB RAM ceiling.</li>
+                  <li><strong>Pick Spark Structured Streaming (Glue Streaming / EMR) or Managed Service for Apache Flink</strong> for <strong>stateful streaming feature engineering</strong>—sliding/tumbling window aggregations, watermarking for late data, stream-to-stream joins, or sustained high-throughput aggregations.</li>
+                  <li class="inline-trap"><strong>Exam Trap:</strong> Rolling 5-minute or 1-hour aggregates across a stream require maintained window state—route these to <strong>Managed Flink</strong> or <strong>Spark Structured Streaming</strong>, not standalone stateless Lambda invocations.</li>
+                </ul>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.2.3">
+              <summary>1.2.3 Embeddings &amp; RAG Document Preparation</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Managed vs. Customer-Managed Knowledge Bases</span>
+                  <ul>
+                    <li><strong>Amazon Bedrock Knowledge Bases (Customer-Managed Vector Store):</strong> Managed parsing, chunking, embedding, and syncing while you control the vector DB (OpenSearch, Aurora <code>pgvector</code>, S3 Vectors), chunking parameters, and <code>.metadata.json</code> layout.</li>
+                    <li><strong>Bedrock Managed Knowledge Base (<code>type: MANAGED</code>):</strong> Lowest operational overhead—AWS manages underlying storage, indexing, and retrieval infrastructure end to end (note: <code>.metadata.json</code> capped at 10 KB; <code>startsWith</code>/<code>stringContains</code> filter operators unsupported).</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Embedding Model &amp; Parser Selection</span>
+                  <ul>
+                    <li><strong>Amazon Nova Multimodal Embeddings:</strong> Unified semantic space across <strong>text, document images, images, video, and audio</strong> (up to 8K tokens or 30s video/audio per segment; async auto-segmentation for larger media; output dimensions <strong><code>3072</code>, <code>1024</code>, <code>384</code>, or <code>256</code></strong>). Pick for native cross-modal search without separate image-to-text captioning pipelines.</li>
+                    <li><strong>Text Embedding Models (Titan Text Embeddings / Cohere Embed):</strong> Pick for pure text RAG corpora; ensure chunk sizes stay below model token caps (e.g., 512 tokens on Cohere Embed).</li>
+                    <li><strong>Document Parsing Tiers:</strong>
+                      <ul>
+                        <li><em>Default Bedrock Parser:</em> Standard plain/structured text extraction.</li>
+                        <li><em>Foundation Model Parsing:</em> Complex PDFs where critical context sits inside tables, charts, or multi-column layouts.</li>
+                        <li><em>Amazon Bedrock Data Automation (BDA):</em> Extracts transcripts, scene summaries, and structured JSON from audio, video, and complex multimodal assets prior to indexing.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Chunking Strategies &amp; Metadata Rules</span>
+                  <ul>
+                    <li><strong><code>FIXED_SIZE</code>:</strong> Baseline token-window splitting with overlap for uniform prose.</li>
+                    <li><strong><code>SEMANTIC</code>:</strong> Splits where sentence-group embedding similarity drops, preserving topic boundaries.</li>
+                    <li><strong><code>HIERARCHICAL</code>:</strong> Embeds small child chunks (e.g., ~300 tokens) for sharp retrieval precision, then returns the larger parent chunk (up to 8,192 tokens; ~1,500 tokens typical) to the FM for rich context. Parent size is unconstrained by the embedding model's token limit because only child chunks are embedded.</li>
+                    <li><strong>Custom Lambda Transformation:</strong> Domain-specific splitting (AST/code blocks, legal clauses) or custom metadata injection during ingestion.</li>
+                    <li><strong><code>NONE</code>:</strong> Pre-chunked files where each S3 object represents one atomic record.</li>
+                    <li><strong>Metadata Sidecar Rule:</strong> S3 data sources read filterable metadata from <code>&lt;filename&gt;.metadata.json</code> (<code>{"metadataAttributes": {...}}</code>) in the same S3 folder. Updating <code>.metadata.json</code> alone patches vector metadata without re-embedding (except on CSVs or custom Lambda transforms, which trigger full re-ingestion).</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>S3 Object Tags vs. Sidecar Files:</strong> Bedrock Knowledge Bases does <strong>not</strong> index S3 Object Tags or HTTP object headers as RAG metadata filters—use <code>&lt;filename&gt;.metadata.json</code>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.2.4">
+              <summary>1.2.4 Data Privacy &amp; FM Customization Preparation</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">PII Discovery vs. Redaction Services</span>
+                  <ul>
+                    <li><strong>Amazon Macie:</strong> Automated <strong>discovery, classification, and alerting</strong> of PII/PHI across S3 buckets <em>(does not mutate or redact files)</em>.</li>
+                    <li><strong>AWS Glue Studio (<code>Detect PII</code>) / Glue DataBrew:</strong> Batch serverless Spark PII redaction (Glue) or no-code visual masking, hashing, and cryptographic substitution (DataBrew).</li>
+                    <li><strong>Amazon Comprehend PII + S3 Object Lambda:</strong> Dynamic, on-the-fly PII redaction in unstructured text as consumers read from S3 without duplicating buckets.</li>
+                    <li><strong>Amazon Bedrock Guardrails (Sensitive Information Filters):</strong> Redacts or blocks standard PII entities and custom Regex patterns in GenAI prompts, responses, and ingestion checks (pair with BDA for multimodal attachments).</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Bedrock FM Customization Data Prep</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Method</th><th>Target Use Case</th><th>Dataset Scale &amp; Required S3 JSONL Format</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Supervised Fine-Tuning (SFT)</strong></td><td>Teach task formatting, tone, persona, or domain-specific structured output.</td><td>Hundreds to 10,000+ labeled pairs. Classic models: <code>{"prompt": "...", "completion": "..."}</code>. <strong>Amazon Nova / Multimodal SFT:</strong> <code>"schemaVersion": "bedrock-conversation-2024"</code> with strict <code>user</code>/<code>assistant</code> alternation (<code>toolUse</code> in <code>assistant</code>, <code>toolResult</code> in <code>user</code>).</td></tr>
+                        <tr><td><strong>Continued Pre-Training (CPT)</strong></td><td>Inject broad unlabeled domain vocabulary/knowledge (medical, legal, financial corpora) before instruction tuning.</td><td>Billions of unlabeled tokens. Single-field JSONL: <code>{"input": "..."}</code> (Titan) or <code>{"text": "..."}</code> (Nova 2 CPT, text-only).</td></tr>
+                        <tr><td><strong>Model Distillation</strong></td><td>Train a smaller, faster, cheaper <strong>student</strong> model from a larger <strong>teacher</strong> FM.</td><td>Up to 15,000 prompt-response pairs (<code>bedrock-conversation-2024</code> JSONL, or prompts-only for teacher generation) <strong>or</strong> historical S3 <strong>Bedrock Model Invocation Logs</strong> filtered by metadata. Bedrock expands diversity via synthetic variations.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul>
+                    <li><strong>Serving Requirement:</strong> Custom fine-tuned, continued-pretrained, and distilled models on Amazon Bedrock require <strong>Provisioned Throughput</strong> (or custom model deployment) for inference, and JSONL files must be single-line valid JSON (no pretty-printing) in same-Region KMS/SSE-encrypted S3.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 1.3">
+        <summary>Task 1.3: Validate Data Quality and Manage Bias</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="1.3.1">
+              <summary>1.3.1 Automated Data Quality &amp; Cleaning</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>AWS Service</th><th>Primary Role</th><th>Key Mechanics &amp; Limits</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>AWS Glue Data Quality</strong></td><td><strong>Declarative validation &amp; pipeline gating</strong> using <strong>DQDL</strong> (Data Quality Definition Language) on Glue Catalog tables or inside Glue ETL jobs.</td><td>Evaluates rules, routes/quarantines bad rows, and runs ML anomaly detection (requires &gt;= 3 prior runs; learns anomalies as normal unless given feedback). <strong>Does not mutate/clean values.</strong> Data Quality Score = <code>% of rules passed</code>.</td></tr>
+                      <tr><td><strong>AWS Glue DataBrew</strong></td><td><strong>Visual profiling + active cleaning</strong> (missing-value imputation, Z-score outlier removal, deduplication, schema normalization).</td><td>Quality rules apply to flat primitive types (string, numeric, boolean); execution happens via reusable Recipe jobs.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <ul>
+                  <li><strong>Recommended Pattern:</strong> Clean/impute/deduplicate in <strong>Glue DataBrew</strong> (or Glue Spark ETL), then validate and gate downstream ML ingestion with <strong>AWS Glue Data Quality</strong>.</li>
+                </ul>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.3.2">
+              <summary>1.3.2 Data Labeling &amp; Annotation</summary>
+              <div class="nested-content">
+                <ul>
+                  <li><strong>Amazon SageMaker Ground Truth:</strong> Self-managed human-in-the-loop (HITL) labeling workflows (2D/3D bounding boxes, semantic segmentation, NER, text classification, custom HTML templates) backed by S3 JSONL input manifests (batch) or SNS topics (streaming).</li>
+                  <li><strong>SageMaker Ground Truth Plus:</strong> Turnkey AWS-managed expert labeling workflows with multi-stage QA <em>(legacy exam topic; service shut down June 30, 2026)</em>.</li>
+                  <li><strong>Workforce Decision Rules:</strong>
+                    <ul>
+                      <li><strong>Private Workforce (Cognito / OIDC IdP):</strong> Required for PII, PHI, regulated, or confidential datasets and internal SMEs (up to 30-day task lifetime).</li>
+                      <li><strong>AWS Marketplace Vendor Workforce:</strong> Specialized third-party annotators under commercial SLAs.</li>
+                      <li><strong>Amazon Mechanical Turk:</strong> Public crowd option historically restricted to non-sensitive, PII-free public data <em>(MTurk shut down September 30, 2026; Ground Truth and A2I entered maintenance mode for existing customers in 2026—still recognize Private vs. Public workforce compliance rules on exam questions)</em>.</li>
+                    </ul>
+                  </li>
+                  <li><strong>Cost &amp; Quality Levers:</strong>
+                    <ul>
+                      <li><strong>Automated Data Labeling (Active Learning):</strong> Trains an intermediate model to auto-label high-confidence items and sends only low-confidence samples to humans (supports warm-starting via <code>InitialActiveLearningModelArn</code>).</li>
+                      <li><strong>Annotation Consolidation:</strong> Combines labels from multiple workers per item to reduce annotator noise.</li>
+                    </ul>
+                  </li>
+                  <li class="inline-trap"><strong>Exam Trap — Ground Truth vs. Amazon A2I:</strong> <strong>Ground Truth</strong> labels offline training/evaluation datasets; <strong>Amazon Augmented AI (A2I)</strong> routes low-confidence <em>live production inference</em> predictions to human reviewers.</li>
+                </ul>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.3.3">
+              <summary>1.3.3 Multimodal Bias &amp; Class Imbalance</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Tool Selection</span>
+                  <ul>
+                    <li><strong>Amazon SageMaker Clarify:</strong> Computes quantitative pre-training and post-training bias reports across tabular, text, image, and time-series data (<code>DataConfig</code> + <code>BiasConfig</code> -&gt; S3 JSON/HTML output; automates in pipelines via <code>SageMakerClarifyProcessor</code> or open-source <code>smclarify</code>). <em>(Note: Managed Clarify entered maintenance mode for new customers in July 2026 while open-source <code>smclarify</code> remains active.)</em></li>
+                    <li><strong>SageMaker Data Wrangler:</strong> Combines visual Clarify pre-training bias checks with built-in tabular balancing (<strong>Random Oversampling, Random Undersampling, SMOTE</strong>).</li>
+                    <li><strong>SageMaker Processing (Custom Scripts):</strong> Required for <strong>stratified train/validation/test splitting</strong>, domain-specific <strong>image/text augmentation</strong>, and preparing class-weight metadata on unstructured multimodal datasets where tabular SMOTE cannot interpolate cleanly.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Clarify Bias Metrics Reference</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Stage</th><th>Metric Code</th><th>What It Measures</th><th>Unbiased Baseline</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Pre-Training</strong> <em>(raw data)</em></td><td><strong><code>CI</code></strong> (Class Imbalance)</td><td>Representation skew across demographic/facet groups (label-independent).</td><td><code>0</code></td></tr>
+                        <tr><td><strong>Pre-Training</strong> <em>(raw data)</em></td><td><strong><code>DPL</code></strong> (Difference in Proportions of Labels)</td><td>Difference in positive ground-truth outcome rates across facets (binary labels).</td><td><code>0</code></td></tr>
+                        <tr><td><strong>Pre-Training</strong> <em>(raw data)</em></td><td><strong><code>KL</code>, <code>JS</code>, <code>LP</code>, <code>TVD</code>, <code>KS</code></strong></td><td>Label distribution divergence across facets (suited for multiclass outcomes).</td><td><code>0</code></td></tr>
+                        <tr><td><strong>Pre-Training</strong> <em>(raw data)</em></td><td><strong><code>CDDL</code></strong> (Conditional Demographic Disparity in Labels)</td><td>Disparity conditioned on a <code>group_variable</code> to surface <strong>Simpson's paradox</strong>.</td><td><code>0</code></td></tr>
+                        <tr><td><strong>Post-Training</strong> <em>(predictions)</em></td><td><strong><code>DPPL</code></strong> (Difference in Positive Proportions in Predicted Labels)</td><td>Gap in positive <em>model prediction</em> rates across facets.</td><td><code>0</code></td></tr>
+                        <tr><td><strong>Post-Training</strong> <em>(predictions)</em></td><td><strong><code>DI</code></strong> (Disparate Impact)</td><td>Ratio of positive prediction rates between unprivileged and privileged facets.</td><td><strong><code>1.0</code></strong> <em>(ratio, not 0)</em></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>SMOTE Data Leakage:</strong> Applying SMOTE or oversampling <em>before</em> splitting leaks synthetic neighbors across train and validation/test sets. Split first (stratified), then balance <strong>only the training split</strong>.</li>
+                    <li><strong><code>DPL</code> vs. <code>DPPL</code> and <code>DI</code> Baseline:</strong> <code>DPL</code> is pre-training; <code>DPPL</code> is post-training; <code>Disparate Impact (DI)</code> equals <code>1.0</code> when unbiased, whereas difference/divergence metrics equal <code>0</code>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="1.3.4">
+              <summary>1.3.4 GenAI Training Data Integrity &amp; Safety Screening</summary>
+              <div class="nested-content">
+                <ul>
+                  <li><strong>Amazon Bedrock Guardrails (<code>ApplyGuardrail</code> API):</strong> Decoupled, model-agnostic screening API to evaluate SFT/distillation JSONL pairs and RAG documents <em>before</em> training or indexing—enforces Content Filters (hate, violence, sexual, misconduct, prompt attacks), Denied Topics, Word/Profanity Filters, and Sensitive Information (PII/Regex) redaction without invoking an FM.
+                    <ul>
+                      <li><em>Quotas &amp; Versioning:</em> Billed per <strong>1,000-character text unit</strong> (default quota ~25 text units/sec; throttle/batch offline screening jobs and pin an immutable numbered Guardrail version rather than <code>DRAFT</code>).</li>
+                    </ul>
+                  </li>
+                  <li><strong>Amazon Comprehend (<code>DetectToxicContent</code>):</strong> Lightweight synchronous English-only (<code>en</code>) text toxicity classifier (up to 10 segments per call, max 1 KB per segment) returning category confidence scores when full Guardrails topic governance is unnecessary.</li>
+                  <li><strong>Amazon Rekognition Moderation:</strong> Screen visual datasets before multimodal fine-tuning or RAG indexing using <strong><code>DetectModerationLabels</code></strong> (synchronous images) and <strong><code>StartContentModeration</code> / <code>GetContentModeration</code></strong> (asynchronous video).</li>
+                  <li><strong>Pre-Training JSONL Validation Jobs (SageMaker Processing / Glue):</strong> Automate line-by-line JSONL parsing, strict <code>user</code>/<code>assistant</code> turn alternation checks, tool-call schema matching, <strong>tokenize-and-decode round-trip verification</strong> (catching corrupted special tokens/role delimiters), and prompt-response deduplication prior to launching Bedrock or SageMaker customization jobs.</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>

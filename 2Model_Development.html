@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domain 2: ML Model and Foundation Model (FM) Development // MLA-C02 Study Guide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='2' y='13' fill='%2300ff41' font-family='monospace' font-size='13'%3E%3E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <div class="dither-layer"></div>
+  <div class="scanlines"></div>
+  <div class="container standalone-domain">
+    <nav class="standalone-nav">
+      <a class="back-link" href="index.html">[&lt;&lt; BACK TO INDEX]</a>
+      <span class="exam-tag">MLA-C02 // DOMAIN 2 [24%]</span>
+    </nav>
+    <h1 class="domain-page-title">Domain 2: ML Model and Foundation Model (FM) Development [24%]</h1>
+    <div class="part-content">
+      <div class="callout scope-note">
+        <span class="callout-badge">[SCOPE NOTE]</span>
+        <p><strong>Scope &amp; Quota Note:</strong> Feature availability, pricing tiers, and API quotas reflect typical AWS defaults and vary by AWS Region, foundation model version, and service lifecycle updates.</p>
+      </div>
+      <details class="section" data-task="Task 2.1">
+        <summary>Task 2.1: Choose Appropriate Modeling Approaches</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="2.1.1">
+              <summary>2.1.1 Managed AI Services vs. Custom ML vs. Foundation Models</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Approach</th><th>Core AWS Services</th><th>Pick This When... (Official Exam Trigger)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Managed AI Services</strong></td><td><strong>Amazon Textract</strong> (OCR/forms/tables), <strong>Rekognition</strong> (CV/moderation), <strong>Comprehend</strong> (NER/sentiment/PII), <strong>Transcribe</strong> (ASR)</td><td>Task maps directly to a pre-built domain API and priorities are <strong>no model training</strong>, <strong>minimal operational overhead</strong>, predictable per-unit pricing, and consistent low latency.</td></tr>
+                      <tr><td><strong>Foundation Models (Serverless GenAI)</strong></td><td><strong>Amazon Bedrock</strong></td><td>Workload requires open-ended generation, multi-step reasoning, cross-document synthesis, multimodal understanding, or zero/few-shot adaptability beyond fixed API schemas.</td></tr>
+                      <tr><td><strong>Custom / Built-in Traditional ML</strong></td><td><strong>Amazon SageMaker AI</strong> (Built-in algorithms, Script Mode, BYOC)</td><td>Structured tabular prediction (fraud, churn, forecasting), deterministic millisecond inference, <strong>strict regulatory interpretability</strong> (linear weights, tree splits, SHAP), bespoke architectures, or lower unit compute cost at high steady volume.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS-Specific Mechanics &amp; Well-Architected Rules</span>
+                  <ul>
+                    <li><strong>Lightweight Managed Customization:</strong> Check managed domain extensions before building custom SageMaker pipelines—<strong>Comprehend Custom Classification / Custom Entities</strong>, <strong>Rekognition Custom Labels</strong>, and <strong>Transcribe Custom Vocabularies / Custom Language Models</strong> adapt pre-built APIs using small domain datasets.</li>
+                    <li><strong>Regulatory Transparency (<code>MLPERF06-BP02</code>):</strong> Under the AWS Well-Architected ML Lens, when compliance mandates explainability (such as credit scoring or regulated adverse-action notices), prefer inherently interpretable models (linear models, decision trees, rule-based models) before black-box architectures paired with post-hoc explainers.</li>
+                    <li><strong>Model Right-Sizing (<code>GENCOST01-BP01</code>):</strong> Under the Generative AI Lens, match model size to task complexity—avoid routing straightforward extraction or intent classification to a large frontier FM when a compact FM or managed AI service meets accuracy targets.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>FM Overkill on Tabular or OCR Tasks:</strong> Routing structured tabular regression/classification or bulk invoice OCR to a large Bedrock FM instead of <strong>SageMaker XGBoost / Linear Learner</strong> or <strong>Amazon Textract</strong> inflates latency, token spend, and output variance.</li>
+                    <li><strong>Rebuilding Commodity Perception Models:</strong> Training custom CNNs or ASR models on SageMaker for standard object detection, content moderation, speech-to-text, or PII entity extraction when <strong>Rekognition, Transcribe, or Comprehend</strong> covers the requirement out of the box.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.1.2">
+              <summary>2.1.2 Bedrock FM Selection &amp; Adaptation Strategy</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">FM Selection Dimensions (AWS GenAI Lens)</span>
+                  <p>Evaluate candidate FMs across six trade-offs: <strong>task accuracy</strong>, <strong>latency / Time to First Token (TTFT)</strong> (<code>GENPERF02-BP03</code>), <strong>context window</strong>, <strong>input/output modalities</strong>, <strong>consumption pricing mode</strong> (<code>GENCOST02-BP01</code>: Standard On-Demand, Priority/Flex service tiers, Provisioned Throughput, or Batch Inference), and <strong>Regional / cross-Region inference profile availability</strong>.</p>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Official Adaptation Escalation Ladder</span>
+                  <p>Generally start at Step 1 (lowest cost and operational effort) and move down the ladder only when empirical evaluations show a gap:</p>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Step</th><th>Strategy</th><th>Pick This When...</th><th>Weight Update?</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>1</strong></td><td><strong>Prompt Engineering</strong></td><td>Tuning output structure, persona, reasoning steps (chain-of-thought), few-shot behavior, or inference parameters (<code>temperature</code>, <code>top_p</code>) with rapid iteration.</td><td>No</td></tr>
+                        <tr><td><strong>2</strong></td><td><strong>RAG</strong></td><td>Grounding responses in <strong>private, proprietary, or frequently updated data</strong>, reducing hallucinations, and enforcing verifiable source citations.</td><td>No</td></tr>
+                        <tr><td><strong>3</strong></td><td><strong>Supervised Fine-Tuning (SFT) / Distillation</strong></td><td>You have hundreds to thousands of labeled prompt-response pairs and need consistent domain style, strict schema adherence, specialized task behavior, or compact student-model latency/cost.</td><td>Yes</td></tr>
+                        <tr><td><strong>4</strong></td><td><strong>Continued Pre-Training (CPT)</strong></td><td>You have <strong>massive unlabeled domain corpora</strong> (billions of tokens in specialized medical, legal, or financial jargon) to teach foundational domain terminology prior to instruction tuning.</td><td>Yes</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS-Specific Mechanics &amp; Gotchas</span>
+                  <ul>
+                    <li><strong>Custom Model Inference Billing:</strong> Historically—and still for many base models and Continued Pre-Training jobs—serving customized Bedrock models requires <strong>Provisioned Throughput</strong> (hourly model units with optional 1- or 6-month commitments), meaning idle capacity factors directly into TCO. Note that Amazon Bedrock also supports <strong>On-Demand Custom Model Deployment</strong> (<code>CreateCustomModelDeployment</code>, billed per token using the deployment ARN as <code>modelId</code>) for supported newly fine-tuned or distilled models (such as <strong>Amazon Nova</strong> and <strong>Llama 3.3</strong>) as well as <strong>Custom Model Import</strong>.</li>
+                    <li><strong>Prompt Caching (<code>GENCOST03-BP03</code>):</strong> Cache repeated long system prompts, tool definitions, or static document prefixes across requests to cut input token costs and TTFT without fine-tuning.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Fine-Tuning for Dynamic Knowledge:</strong> Fine-tuning an FM on daily catalog prices, live inventory, or frequently revised policy manuals instead of implementing <strong>RAG</strong>.</li>
+                    <li><strong>CPT vs. SFT Dataset Mismatch:</strong> Selecting Continued Pre-Training when given a few hundred labeled Q&amp;A pairs—labeled instruction pairs map to <strong>SFT</strong>, whereas <strong>CPT</strong> ingests large unlabeled text corpora.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.1.3">
+              <summary>2.1.3 RAG Architecture Patterns</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Official AWS Decision Rules</span>
+                  <ul>
+                    <li><strong>Amazon Bedrock Knowledge Bases vs. Custom Orchestration:</strong>
+                      <ul>
+                        <li>Pick <strong>Bedrock Knowledge Bases</strong> (<code>Retrieve</code> / <code>RetrieveAndGenerate</code>) for minimal operational overhead across parsing, chunking, embedding, vector indexing, source citations, and sync orchestration.</li>
+                        <li>Pick <strong>Custom Orchestration</strong> (LangChain / LlamaIndex / custom code on Lambda, ECS, or Step Functions) when workloads require bespoke multi-hop agent loops, unsupported vector backends, or retrieval logic beyond <strong>Bedrock Flows</strong> and custom Lambda ingestion hooks.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Hybrid Search vs. Pure Semantic Search:</strong>
+                      <ul>
+                        <li>Pick <strong><code>HYBRID</code></strong> (lexical keyword + vector similarity) for open-domain QA, diverse corpora, or queries containing exact product SKUs, error codes, legal citations, dates, or acronyms.</li>
+                        <li>Pick <strong><code>SEMANTIC</code></strong> for narrow, conceptually uniform domains where queries rely on meaning rather than exact token overlap.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Reranking (<code>Cohere Rerank 3.5</code> / <code>Amazon Rerank</code>):</strong> Enable reranking when top-<code>K</code> retrieval recalls relevant passages but orders them suboptimally—re-scores candidate chunks against the query before passing a tighter context set to the generator FM.</li>
+                    <li><strong>GraphRAG (Bedrock Knowledge Bases + Amazon Neptune Analytics):</strong> Pick over flat vector RAG when answers require <strong>multi-hop reasoning across entity relationships</strong> spanning multiple documents.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS-Specific Mechanics &amp; Gotchas</span>
+                  <ul>
+                    <li><strong><code>overrideSearchType</code> Behavior &amp; Store Support:</strong> In <code>Retrieve</code> and <code>RetrieveAndGenerate</code>, Bedrock automatically chooses a search strategy unless <code>vectorSearchConfiguration.overrideSearchType</code> is set to <code>"HYBRID"</code> or <code>"SEMANTIC"</code>. In Bedrock Knowledge Bases, <code>HYBRID</code> search is supported specifically for <strong>Amazon OpenSearch Serverless, Amazon RDS (Aurora PostgreSQL), and MongoDB</strong> vector stores that contain a filterable text field; other KB vector store configurations support <code>SEMANTIC</code> only.</li>
+                    <li><strong>GraphRAG Constraints:</strong> Bedrock Knowledge Bases integrates GraphRAG with <strong>Amazon Neptune Analytics</strong> (combining vector and graph storage), though Neptune Analytics graphs in this setup do not auto-scale and do not expose custom graph-build configuration knobs.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Unsupported Hybrid Store Assumption:</strong> Configuring <code>overrideSearchType="HYBRID"</code> against a pure-vector KB backend (such as S3 Vectors or Pinecone) or an index lacking a filterable text field.</li>
+                    <li><strong>Top-<code>K</code> Inflation for Multi-Hop Queries:</strong> Raising <code>numberOfResults</code> in flat vector RAG to solve cross-document entity-relationship questions instead of adopting <strong>GraphRAG with Amazon Neptune Analytics</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 2.2">
+        <summary>Task 2.2: Train, Fine-Tune, and Customize Models</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="2.2.1">
+              <summary>2.2.1 SageMaker AI Training Modes</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Training Mode</th><th>Pick This When... (Official Exam Trigger)</th><th>Operational Profile</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>SageMaker Built-in Algorithms</strong></td><td>Standard tabular, text, time-series, or anomaly tasks fit <strong>XGBoost, Linear Learner, DeepAR, BlazingText, Random Cut Forest, or Factorization Machines</strong>.</td><td>Managed container + algorithm; supports <strong>Pipe Mode</strong> / <strong>Fast File Mode</strong> and distributed scaling without custom training scripts.</td></tr>
+                      <tr><td><strong>Script Mode (Managed Framework / DLC Containers)</strong></td><td>You have custom <strong>PyTorch, TensorFlow, Hugging Face, Scikit-learn, or XGBoost</strong> code/losses and want managed infrastructure without maintaining Docker images.</td><td>Injects <code>source_dir</code> (and installs <code>requirements.txt</code>) at job launch (via <code>ModelTrainer</code> + <code>SourceCode</code> in SageMaker Python SDK v3).</td></tr>
+                      <tr><td><strong>SageMaker JumpStart</strong></td><td>Low-code fine-tuning or dedicated endpoint deployment of <strong>open-weight FMs</strong> (Llama, Mistral, Falcon, etc.) inside your own AWS account.</td><td>Pre-packaged training/inference artifacts with full endpoint and network control.</td></tr>
+                      <tr><td><strong>Bring Your Own Container (BYOC via Amazon ECR)</strong></td><td>Workload depends on unsupported ML frameworks, custom OS/C++/CUDA binaries, or proprietary runtimes that <code>requirements.txt</code> in Script Mode cannot install.</td><td>Highest maintenance overhead; you own the <code>Dockerfile</code>, security patching, and SageMaker container contract.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS-Specific Mechanics &amp; Gotchas</span>
+                  <ul>
+                    <li><strong>Fast Code Iteration in Script Mode:</strong> Because SageMaker mounts <code>source_dir</code> from S3 at container startup, modifying Python training scripts does not require rebuilding or pushing an ECR image.</li>
+                    <li><strong>Standard Container File Paths:</strong> Input channels mount at <code>/opt/ml/input/data/&lt;channel_name&gt;</code>, hyperparameters sit in <code>/opt/ml/input/config/hyperparameters.json</code>, and trained artifacts saved to <code>/opt/ml/model</code> (<code>SM_MODEL_DIR</code>) are automatically archived to S3 as <code>model.tar.gz</code>.</li>
+                    <li><strong>Streaming Data Modes:</strong> Use <strong>Fast File Mode</strong> (exposes S3 objects like a local POSIX filesystem on demand) or <strong>Pipe Mode</strong> (streams S3 data directly to supported built-in algorithms) to avoid provisioning oversized EBS volumes and waiting on multi-terabyte downloads.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Unnecessary BYOC:</strong> Building a custom Docker image in ECR just to add third-party Python packages to a PyTorch job—place a <code>requirements.txt</code> file inside <code>source_dir</code> using <strong>Script Mode</strong> instead.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.2.2">
+              <summary>2.2.2 Hyperparameter Tuning &amp; Training Acceleration</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">SageMaker Automatic Model Tuning (AMT) Strategies</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Strategy</th><th>Pick This When...</th><th>Concurrency &amp; Early Stopping Rules</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Bayesian</strong> <em>(default)</em></td><td>Small-to-medium search spaces with tight total job budgets; treats tuning as a regression problem over prior trials.</td><td>Works best at <strong>moderate/low <code>MaxParallelExecutionJobs</code></strong> so sequential batches inform subsequent picks. Pairs with <code>TrainingJobEarlyStoppingType="AUTO"</code>.</td></tr>
+                        <tr><td><strong>Random</strong></td><td>High-dimensional search spaces or when you want <strong>maximum parallel concurrency</strong> across many workers without sequential bottlenecks.</td><td>Scales linearly with <code>MaxParallelExecutionJobs</code>. Pairs with <code>TrainingJobEarlyStoppingType="AUTO"</code>.</td></tr>
+                        <tr><td><strong>Hyperband</strong></td><td>Multi-epoch iterative deep learning jobs where poor candidates can be identified on partial budgets/epochs.</td><td>Uses internal adaptive resource allocation; <strong><code>TrainingJobEarlyStoppingType</code> is required to be <code>OFF</code></strong>.</td></tr>
+                        <tr><td><strong>Grid</strong></td><td>Small, discrete/categorical parameter combinations requiring exhaustive coverage.</td><td>Deterministic sweep across the Cartesian product of categorical/integer values.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Distributed Training, Cost &amp; Customization Levers</span>
+                  <ul>
+                    <li><strong>Data Parallelism (<code>SMDDP</code> / PyTorch DDP):</strong> Pick when a full model replica fits in single-GPU VRAM and the goal is scaling batch throughput across large datasets.</li>
+                    <li><strong>Model Parallelism (<code>SMP v2</code> / PyTorch FSDP / Tensor &amp; Pipeline Parallelism):</strong> Pick when model weights, gradients, and optimizer states exceed single-GPU memory (OOM). <code>SMP v2</code> aligns directly with native PyTorch FSDP APIs.</li>
+                    <li><strong>Managed Spot Training:</strong> Combine with periodic <strong>S3 checkpointing</strong> (<code>/opt/ml/checkpoints</code>) on interruptible training or AMT jobs to reduce EC2 compute spend.</li>
+                    <li><strong>Mitigating Catastrophic Forgetting in FM Fine-Tuning:</strong> Prefer <strong>PEFT / LoRA</strong> (freezing base weights and training low-rank adapters), lower learning rates, early stopping, and <strong>data replay</strong> (blending general instruction data alongside domain examples).</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS-Specific Mechanics &amp; Gotchas</span>
+                  <ul>
+                    <li><strong>AMT Convergence Stop:</strong> Enable <code>BestObjectiveNotImproving</code> / <code>CompleteOnConvergence</code> to terminate the parent tuning job once objective improvements plateau (minimum 3 non-improving jobs).</li>
+                    <li><strong>Hyperparameter Scaling Ranges:</strong>
+                      <ul>
+                        <li><code>Logarithmic</code>: Requires bounds <strong>strictly greater than <code>0</code></strong> (<code>x &gt; 0</code>), suited for ranges spanning orders of magnitude (such as <code>0.0001</code> to <code>0.1</code> learning rates).</li>
+                        <li><code>ReverseLogarithmic</code>: Requires bounds within <strong><code>0 &lt;= x &lt; 1.0</code></strong>, suited for values sensitive near <code>1.0</code> (such as <code>0.9</code> to <code>0.9999</code> beta/momentum factors).</li>
+                      </ul>
+                    </li>
+                    <li><strong>Distributed AMT Metric Logging:</strong> Emit the objective metric from the primary rank-0 worker only; duplicate metric logs across worker nodes can distort AMT early-stopping evaluations.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong><code>Hyperband</code> + <code>AUTO</code> Early Stopping Conflict:</strong> Setting <code>TrainingJobEarlyStoppingType="AUTO"</code> on a <code>Hyperband</code> job fails validation—set it to <code>OFF</code>.</li>
+                    <li><strong>Data vs. Model Parallelism on GPU OOM:</strong> Selecting Data Parallelism (<code>SMDDP</code>) when a multi-billion-parameter model triggers <code>CUDA out of memory</code> on a single GPU—sharding weights across GPUs requires <strong>Model Parallelism (<code>SMP v2</code> / FSDP)</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.2.3">
+              <summary>2.2.3 GenAI &amp; RAG Optimization</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Diagnose &amp; Tune in Two Stages (Runtime First, Build-Time Second)</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Stage</th><th>Bedrock Knowledge Base / GenAI Levers</th><th>Re-Indexing Required?</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>1. Runtime Retrieval Levers</strong> <em>(tune first)</em></td><td>Adjust <code>numberOfResults</code> (top-<code>K</code>), set <code>overrideSearchType="HYBRID"</code>, apply metadata pre-filters, and attach a <strong>Reranker model</strong>.</td><td><strong>No</strong> (takes effect per API call)</td></tr>
+                        <tr><td><strong>2. Build-Time Ingestion Levers</strong> <em>(tune if recall stays low)</em></td><td>Switch chunking (<code>HIERARCHICAL</code> / <code>SEMANTIC</code>), upgrade document parser (FM parser / BDA), swap embedding models (<code>GENPERF04-BP01</code>), or test reduced embedding dimensions (<code>GENPERF04-BP02</code>, <code>GENCOST04-BP01</code>).</td><td><strong>Yes</strong> (requires full KB sync/re-embedding)</td></tr>
+                        <tr><td><strong>3. Generation &amp; Token Cost Levers</strong></td><td>Tune <code>temperature</code> / <code>top_p</code> / <code>max_tokens</code> (<code>GENPERF02-BP02</code>), trim prompt boilerplate (<code>GENCOST03-BP01</code>), enable <strong>Prompt Caching</strong> (<code>GENCOST03-BP03</code>), and escalate to <strong>SFT / Distillation</strong> only after retrieval scores (<code>ContextRelevance</code>, <code>ContextCoverage</code>) are strong.</td><td><strong>No</strong> (weight customization applies only if escalating to SFT/Distillation)</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Fine-Tuning the Generator to Fix Broken Retrieval:</strong> Launching an SFT job when the RAG pipeline answers inaccurately due to missing context chunks—isolate retrieval metrics before modifying generator weights.</li>
+                    <li><strong>Defaulting to Max Vector Dimensions:</strong> Larger embedding dimensions raise vector-store RAM and query latency; AWS Well-Architected (<code>GENCOST04-BP01</code>) recommends benchmarking smaller dimensions (such as Matryoshka/configurable dimensions) when recall holds steady.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 2.3">
+        <summary>Task 2.3: Analyze and Evaluate Model Performance</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="2.3.1">
+              <summary>2.3.1 Reproducible Experiments &amp; Prompt Versioning</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Experiment Tracking Selection</span>
+                  <ul>
+                    <li><strong>Managed MLflow on Amazon SageMaker AI:</strong> Default modern tracking choice for logging parameters, metrics, artifacts, and GenAI traces with open-source MLflow portability and <code>mlflow.autolog()</code>.
+                      <ul>
+                        <li><strong>MLflow Apps</strong> <em>(SageMaker Unified Studio)</em>: Faster startup times and cross-account sharing.</li>
+                        <li><strong>MLflow Tracking Servers</strong>: Dedicated managed tracking server instances with versioned S3 artifact backing.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Legacy SageMaker Experiments:</strong> Primarily for maintaining older SageMaker SDK scripts that rely on native Trial/TrialComponent entities without MLflow.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Amazon Bedrock Prompt Management (<code>GENOPS03-BP01</code>, <code>GENREL04-BP01</code>)</span>
+                  <ul>
+                    <li><strong>Centralized Templating:</strong> Stores reusable <code>{{variable}}</code> prompts, tool configs, and system instructions outside application code, with side-by-side <strong>Prompt Variants</strong> (comparing different models, inference parameters, or wording, with one designated <code>defaultVariant</code>) and automated <strong>Prompt Optimization</strong>.</li>
+                    <li><strong><code>DRAFT</code> vs. Immutable Numbered Versions:</strong> Creating a prompt initializes a mutable <code>DRAFT</code>. Calling <code>CreatePromptVersion</code> snapshots <code>DRAFT</code> into an <strong>immutable numbered version (<code>1</code>, <code>2</code>, <code>3</code>, ...)</strong> with a dedicated Version ARN. Production apps and <strong>Bedrock Flows</strong> should pin a numbered Version ARN so ongoing edits in <code>DRAFT</code> do not unexpectedly shift live behavior.</li>
+                    <li class="inline-trap"><strong>Exam Trap — Prompt Management vs. Intelligent Prompt Routing:</strong> <strong>Prompt Management</strong> versions and templates prompts; <strong>Intelligent Prompt Routing</strong> dynamically routes incoming requests across models within the same family (e.g., smaller vs. larger Claude or Nova models) to balance cost, latency, and quality.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.3.2">
+              <summary>2.3.2 Baselines, Shadow Testing, Explainability &amp; Debugging</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Production Validation: Shadow Testing vs. Multi-Variant A/B Endpoints</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Deployment Pattern</th><th>AWS Mechanism</th><th>Traffic &amp; Response Routing</th><th>Pick This When...</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Shadow Testing</strong></td><td><code>CreateInferenceExperiment</code> (<code>Type="ShadowMode"</code>, <code>SamplingPercentage</code>)</td><td>Production variant serves live callers; SageMaker asynchronously mirrors a percentage of requests to the shadow variant and logs outputs to S3 Data Capture.</td><td>Validating <strong>operational health, latency, errors, and prediction distributions</strong> on real production inputs <strong>without exposing users</strong> to candidate responses.</td></tr>
+                        <tr><td><strong>A/B Production Variants</strong></td><td>Multi-variant <code>EndpointConfig</code> (<code>InitialVariantWeight</code>)</td><td>Splits live caller responses across variants according to configured traffic weights.</td><td>Measuring <strong>downstream user/business KPIs</strong> (click-through rate, conversion rate, revenue lift) that require users to see candidate predictions.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul>
+                    <li><strong>Data Capture Encoding Quirk:</strong> Shadow/endpoint Data Capture base64-encodes payloads in S3 unless expected MIME types are explicitly declared in <code>CsvContentTypes</code> or <code>JsonContentTypes</code>.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Explainability &amp; Training Debugging</span>
+                  <ul>
+                    <li><strong>SageMaker Clarify (Kernel SHAP):</strong> Model-agnostic local and global feature attributions across tabular, NLP, and CV models, plus deployed <strong>Feature Attribution Drift</strong> monitoring (<code>MLPERF06-BP02</code>). Requires a representative SHAP baseline (e.g., training mean/median or reference token/pixel mask). Pair with <strong>Amazon A2I</strong> when regulated workflows need human review of model explanations. Use native linear weights or tree feature importances when simple interpretable models suffice without post-hoc SHAP compute cost.</li>
+                    <li><strong>SageMaker Debugger:</strong> Hooks into training jobs to profile CPU/GPU/I/O bottlenecks and evaluate built-in tensor convergence rules (<code>VanishingGradient</code>, <code>ExplodingTensor</code>, <code>DeadRelu</code>, <code>Overfit</code>, <code>Overtraining</code>, <code>LossNotDecreasing</code>, <code>PoorWeightInitialization</code>).
+                      <ul>
+                        <li><em>Lifecycle Note:</em> SageMaker Debugger is closed to new AWS accounts (existing customers retain full usage with no new features planned), though its built-in convergence rules remain standard exam distinctions against <strong>SageMaker Model Monitor</strong> (which monitors <em>deployed endpoints</em>, not training convergence).</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="2.3.3">
+              <summary>2.3.3 Traditional ML, GenAI &amp; RAG Evaluation</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Amazon Bedrock Evaluations (<code>CreateEvaluationJob</code>)</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Evaluation Mode</th><th><code>applicationType</code></th><th>Pick This When...</th><th>Core Metrics</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Automatic (Programmatic)</strong></td><td><code>ModelEvaluation</code></td><td>Fast, deterministic algorithmic scoring against reference ground-truth JSONL datasets.</td><td>Accuracy, F1, Exact Match, <strong>ROUGE</strong>, <strong>BERTScore</strong>, Robustness, Toxicity.</td></tr>
+                        <tr><td><strong>Automatic (LLM-as-a-Judge)</strong></td><td><code>ModelEvaluation</code></td><td>Open-ended generation where n-gram overlap misses valid paraphrasing; outputs normalized <code>0–1</code> scores + natural-language judge rationales.</td><td><code>Correctness</code>, <code>Completeness</code>, <code>Faithfulness</code>, <code>Helpfulness</code>, <code>Coherence</code>, <code>Relevance</code>, <code>FollowingInstructions</code>, <code>ProfessionalStyleAndTone</code>, <code>Harmfulness</code>, <code>Stereotyping</code>, <code>Refusal</code>.</td></tr>
+                        <tr><td><strong>Human-Based Evaluation</strong></td><td><code>ModelEvaluation</code></td><td>Nuanced brand voice, domain SME judgment, or subjective pairwise preference ranking.</td><td>Custom rating scales/thumbs/ranking executed by a <strong>Private workforce</strong> (via Ground Truth work teams) or AWS-managed team.</td></tr>
+                        <tr><td><strong>RAG — Retrieve Only</strong></td><td><code>RagEvaluation</code></td><td>Isolating Knowledge Base chunking, embedding, hybrid search, or reranker tuning without generator noise.</td><td><code>Builtin.ContextRelevance</code>, <code>Builtin.ContextCoverage</code> <em>(requires <code>referenceContexts</code> ground truth)</em>.</td></tr>
+                        <tr><td><strong>RAG — Retrieve &amp; Generate</strong></td><td><code>RagEvaluation</code></td><td>End-to-end RAG grounding, hallucination detection, and citation verification.</td><td><code>Builtin.Faithfulness</code> (hallucination check vs. retrieved context), <code>Builtin.CitationPrecision</code>, <code>Builtin.CitationCoverage</code>, <code>Builtin.Correctness</code>, <code>Builtin.Completeness</code>, <code>Builtin.Helpfulness</code>, <code>Builtin.LogicalCoherence</code>, plus Responsible AI metrics.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">NLP Metric Scenarios &amp; AWS Quotas</span>
+                  <ul>
+                    <li><strong>Classic NLP Metric Mapping:</strong>
+                      <ul>
+                        <li><strong>BLEU:</strong> Machine translation (precision-oriented n-gram overlap).</li>
+                        <li><strong>ROUGE:</strong> Text summarization (recall-oriented n-gram overlap against reference summaries).</li>
+                        <li><strong>BERTScore / Semantic Similarity:</strong> Paraphrased QA or summarization using contextual token embeddings.</li>
+                        <li><strong>Exact Match / Macro-F1:</strong> Extractive QA and imbalanced multi-class classification.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Bring Your Own Inference Responses (BYOI):</strong> Set <code>precomputedInferenceSource</code> inside <code>inferenceConfig</code> (matching the <code>modelIdentifier</code> in your JSONL records) to evaluate <strong>non-Bedrock models</strong> (SageMaker endpoints, external LLMs) or <strong>custom RAG pipelines</strong> using Bedrock's judge and RAG metrics without Bedrock invoking a generator.</li>
+                    <li><strong>Dataset &amp; S3 Rules:</strong> Input/output S3 buckets require <strong>same-Region placement</strong> and <strong>CORS enabled</strong>. Prompt datasets support up to <strong>1,000 prompts/conversations</strong> per job (and up to <strong>5 turns per conversation</strong> in <code>.jsonl</code> RAG evaluations). Note the metric ID subtlety: model-as-a-judge uses <code>Builtin.Coherence</code>, whereas RAG retrieve-and-generate uses <code>Builtin.LogicalCoherence</code>.</li>
+                    <li><strong>Score Polarity:</strong> Normalized <code>0</code> to <code>1</code>—higher is better for quality/grounding metrics, while <strong>lower is better</strong> for safety risk metrics (<code>Harmfulness</code>, <code>Stereotyping</code>). Keep the judge model constant when comparing candidate generators.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>ROUGE / BLEU for Hallucination Detection:</strong> N-gram similarity against a short reference string does not test whether claims were fabricated outside retrieved documents—use Bedrock RAG Evaluation (<code>Builtin.Faithfulness</code>, <code>Builtin.CitationPrecision</code>, <code>Builtin.CitationCoverage</code>).</li>
+                    <li><strong>Assuming Bedrock Evaluations Requires Bedrock Hosting:</strong> <code>precomputedInferenceSource</code> (BYOI) scores outputs generated anywhere (SageMaker JumpStart, custom containers, or third-party APIs) as long as responses and retrieved passages are formatted in the S3 <code>.jsonl</code> input.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>

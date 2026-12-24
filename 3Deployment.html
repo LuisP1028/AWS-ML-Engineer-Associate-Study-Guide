@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domain 3: Deployment and Orchestration of ML and AI Workflows // MLA-C02 Study Guide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='2' y='13' fill='%2300ff41' font-family='monospace' font-size='13'%3E%3E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <div class="dither-layer"></div>
+  <div class="scanlines"></div>
+  <div class="container standalone-domain">
+    <nav class="standalone-nav">
+      <a class="back-link" href="index.html">[&lt;&lt; BACK TO INDEX]</a>
+      <span class="exam-tag">MLA-C02 // DOMAIN 3 [24%]</span>
+    </nav>
+    <h1 class="domain-page-title">Domain 3: Deployment and Orchestration of ML and AI Workflows [24%]</h1>
+    <div class="part-content">
+      <div class="callout scope-note">
+        <span class="callout-badge">[SCOPE NOTE]</span>
+        <p><strong>Scope &amp; Quota Note:</strong> Payload ceilings, timeout thresholds, pricing tiers, and service features reflect standard AWS defaults and can vary by Region, model architecture, or quota overrides.</p>
+      </div>
+      <details class="section" data-task="Task 3.1">
+        <summary>Task 3.1: Manage Deployment Infrastructure for ML and AI Model Types</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="3.1.1">
+              <summary>3.1.1 Compute Targets &amp; Multi-Model Hosting</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Hosting Pattern</th><th>Pick This When... (Official Exam Trigger)</th><th>Resource Isolation &amp; Scaling Behavior</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>SageMaker Real-Time Endpoints</strong> <em>(Single Model)</em></td><td>Default managed serving target for steady low-latency traffic needing autoscaling, Data Capture, Model Monitor, and blue/green deployment guardrails.</td><td>Dedicated instance fleet per variant; minimum 1 running instance unless using Inference Components.</td></tr>
+                      <tr><td><strong>SageMaker HyperPod (Amazon EKS)</strong></td><td>Massive distributed LLM/FM serving requiring multi-node/disaggregated inference and <strong>Karpenter-based</strong> Kubernetes node autoscaling.</td><td>Deep cluster/pod-level scheduling control with automated node health recovery.</td></tr>
+                      <tr><td><strong>Multi-Model Endpoints (MME)</strong></td><td>Hosting <strong>hundreds to thousands of homogeneous models</strong> (same serving container/framework) backed by S3, where occasional cold-start loads (<code>TargetModel</code>) are acceptable.</td><td>Shared container memory across dynamically loaded models; supports CPU and Triton GPU containers; no per-model autoscaling.</td></tr>
+                      <tr><td><strong>Multi-Container Endpoints (MCE)</strong></td><td>Co-hosting <strong>up to 15 heterogeneous containers</strong> (different frameworks such as PyTorch + XGBoost) behind one endpoint via <strong>Direct Invocation</strong> (<code>TargetContainerHostname</code>) or chained as a <strong>Serial Inference Pipeline</strong> (preprocess -&gt; predict -&gt; postprocess).</td><td>All containers run co-located on each endpoint instance and share host CPU/RAM; scales at the endpoint variant level rather than per container.</td></tr>
+                      <tr><td><strong>Inference Components</strong></td><td>Hosting <strong>multiple large or GPU-backed models/FMs</strong> on shared instances while needing <strong>per-model compute isolation</strong> (assigned vCPU, RAM, or GPU slices), independent per-model autoscaling, and <strong>scale-to-zero</strong>.</td><td>Bin-packs models onto shared endpoint capacity; prevents noisy-neighbor resource starvation; scales copies independently (<code>0</code> to <code>N</code>).</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Troubleshooting &amp; Integration Rules</span>
+                  <ul>
+                    <li><strong>MME Latency Spikes (Model Thrashing):</strong> Occurs when active working-set models exceed instance RAM, causing repeated S3 evictions and reloads. Mitigate by scaling out instance count, upgrading to memory-optimized instances, or moving hot low-latency models to dedicated endpoints or Inference Components.</li>
+                    <li><strong>MCE Resource Contention:</strong> Because MCE scales on aggregate variant metrics rather than individual container load, skewed traffic toward a compute-heavy container can starve co-hosted containers—migrate uneven workloads to <strong>Inference Components</strong>.</li>
+                    <li><strong>Inference Components Scale-to-Zero Setup:</strong> Set <code>MinInstanceCount = 0</code> on the endpoint's managed instance scaling, configure a <strong>Target Tracking</strong> policy to scale component copies down to <code>0</code> after inactivity, and add a <strong>Step Scaling</strong> policy to wake copies from <code>0</code> on incoming traffic. Underlying EC2 instances terminate only when <strong>all</strong> inference components on the endpoint sit at <code>0</code> copies (or are deleted).</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Heterogeneous Frameworks on MME:</strong> MME requires one shared framework/serving container across models; mixed PyTorch, TensorFlow, and Scikit-learn containers require <strong>MCE</strong> or <strong>Inference Components</strong>.</li>
+                    <li><strong>Strict Sub-10 ms p99 Latency on MME:</strong> Dynamic S3 loading and cache eviction create cold-start tail latency; keep strict ultra-low-latency models pinned in memory via dedicated endpoints or Inference Components.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.1.2">
+              <summary>3.1.2 SageMaker Inference Options &amp; Hard Limits</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Option</th><th>Traffic &amp; Latency Profile</th><th>Max Payload</th><th>Max Processing Timeout</th><th>Scale to Zero?</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Real-Time</strong></td><td>Steady/sustained traffic; millisecond synchronous or streaming responses</td><td><strong>25 MB</strong></td><td><strong>60 sec</strong> (<code>InvokeEndpoint</code>) / <strong>8 min</strong> (<code>InvokeEndpointWithResponseStream</code>) / <strong>30 min</strong> (<code>InvokeEndpointWithBidirectionalStream</code>)</td><td>Yes, <strong>only</strong> with Inference Components (<code>MinInstanceCount=0</code>)</td></tr>
+                      <tr><td><strong>Serverless</strong></td><td>Intermittent, spiky, or idle traffic that tolerates cold starts</td><td><strong>4 MB</strong></td><td><strong>60 sec</strong></td><td><strong>Yes</strong> (unless Provisioned Concurrency &gt; 0)</td></tr>
+                      <tr><td><strong>Asynchronous</strong></td><td>Large payloads or long inference durations; internal request queue + S3 pointers</td><td><strong>1 GB</strong> <em>(via S3 URI)</em></td><td><strong>1 hour</strong> (3,600 sec)</td><td><strong>Yes</strong> (<code>MinCapacity=0</code>)</td></tr>
+                      <tr><td><strong>Batch Transform</strong></td><td>Offline bulk scoring over S3 datasets; ephemeral job compute</td><td><strong>100 MB</strong> per mini-batch record <em>(S3 dataset size unbounded)</em></td><td><strong>1 hour</strong> (3,600 sec) per mini-batch invocation</td><td>N/A <em>(tears down automatically on job completion)</em></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Serverless Inference Bounds &amp; Rules</span>
+                  <ul>
+                    <li><strong>Compute Constraints:</strong> <strong>CPU-only</strong> (no GPUs); <code>MemorySizeInMB</code> configurable in 1 GB increments (<strong><code>1024</code>, <code>2048</code>, <code>3072</code>, <code>4096</code>, <code>5120</code>, <code>6144</code> MB</strong>) with vCPUs scaled proportionally; fixed <strong>5 GB</strong> ephemeral storage; <code>MaxConcurrency</code> up to <strong>200</strong> per endpoint.</li>
+                    <li><strong>Serverless + Provisioned Concurrency:</strong> Keeps warm concurrent containers (<code>1–200</code>, &lt;= <code>MaxConcurrency</code>) ready for predictable bursts without cold starts (incurs continuous charges for provisioned concurrency).</li>
+                    <li><strong>One-Way Endpoint Conversion:</strong> Updating an instance-based Real-Time endpoint to Serverless fails with <code>ValidationError</code>. You can update a Serverless endpoint to Real-Time, though it cannot revert back to Serverless afterward. Mixing Serverless and instance-backed variants in the same <code>EndpointConfig</code> is unsupported.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Troubleshooting &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>HTTP <code>413</code> / <code>60s</code> Timeout Errors:</strong> Payloads above 4 MB (Serverless) or 25 MB (Real-Time) or synchronous calls running past 60 seconds should migrate to <strong>Asynchronous Inference</strong> (<code>InvokeEndpointAsync</code> with input/output S3 URIs and optional <strong>Amazon SNS</strong> success/error notifications).</li>
+                    <li><strong>GPU Models on Serverless Inference:</strong> Because Serverless Inference is CPU-only with a 6 GB RAM ceiling, spiky GPU workloads wanting scale-to-zero should use <strong>Asynchronous Inference</strong> (<code>MinCapacity=0</code>) or <strong>Real-Time Endpoints with Inference Components</strong> (<code>MinInstanceCount=0</code>).</li>
+                    <li><strong>On-Demand Large User Uploads vs. Batch Transform:</strong> Live user uploads of 500 MB medical scans or long videos map to <strong>Asynchronous Inference</strong>, whereas <strong>Batch Transform</strong> scores pre-collected offline S3 datasets on a schedule.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.1.3">
+              <summary>3.1.3 FM &amp; External Model Deployment</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Amazon Bedrock Inference Modes (Managed API)</span>
+                  <ul>
+                    <li><strong>On-Demand Service Tiers:</strong> Pay-per-token billing with no idle hourly commitment:
+                      <ul>
+                        <li><strong>Priority Tier:</strong> Preferential queue processing and higher output-tokens-per-second for latency-critical user-facing apps (premium token rate).</li>
+                        <li><strong>Standard Tier:</strong> Default consistent performance for everyday production GenAI workloads.</li>
+                        <li><strong>Flex Tier:</strong> Discounted token rates for latency-tolerant workloads (evaluations, bulk summarization, background multi-step agents).</li>
+                      </ul>
+                    </li>
+                    <li><strong>Cross-Region Inference (Geographic or Global Inference Profiles):</strong> Routes On-Demand traffic dynamically across Regions to absorb burst spikes and raise effective throughput ceilings without managing replicas. <em>(Inference Profiles do not support Provisioned Throughput.)</em></li>
+                    <li><strong>Provisioned Throughput &amp; Reserved Service Tier:</strong> Dedicated capacity (Model Units with optional commitments, or Reserved Tier 1-month / 3-month fixed tokens-per-minute reservations) for consistent high-throughput SLAs or customized models requiring dedicated capacity.</li>
+                    <li><strong>Bedrock Batch Inference:</strong> Asynchronous bulk processing of S3 <code>.jsonl</code> prompt files at discounted rates relative to Standard On-Demand.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Deploying Externally Trained Models (Task 3.1.5)</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Target Service</th><th>Pick This When... (Official Exam Trigger)</th><th>Billing &amp; Operational Nuances</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>Amazon Bedrock Custom Model Import</strong></td><td>You trained/fine-tuned an open-weight model externally in a <strong>supported architecture</strong> (e.g., Llama, Mistral, Qwen) and want serverless <code>InvokeModel</code> / <code>Converse</code> API access without managing GPU instances.</td><td>Weights (<code>SafeTensors</code>), config, and tokenizer upload via same-Region encrypted S3. Active inference bills per <strong>Custom Model Unit (CMU)</strong> in <strong>5-minute windows</strong> upon invocation, <strong>plus a continuous monthly storage fee per CMU</strong> until deleted.</td></tr>
+                        <tr><td><strong>Amazon SageMaker AI</strong> <em>(JumpStart / DLC / Custom Endpoints)</em></td><td>Model uses an <strong>unsupported custom architecture</strong>, requires specific inference engines (vLLM, TensorRT-LLM, Triton), custom quantization, explicit <strong>Trainium / Inferentia / GPU</strong> instance selection, or runs high steady utilization where SageMaker Savings Plans lower TCO.</td><td>You manage endpoint sizing, autoscaling, and container updates; bills per instance-hour while running.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Idle Imported Models Still Accrue Storage Fees:</strong> Leaving unused models in <strong>Bedrock Custom Model Import</strong> halts 5-minute inference window charges when traffic stops, but monthly per-CMU storage charges continue until <code>DeleteImportedModel</code> is called.</li>
+                    <li><strong>Arbitrary Architectures in Custom Model Import:</strong> Custom CNNs, tabular models, or unsupported LLM architectures cannot be imported into Bedrock—deploy them on <strong>SageMaker AI</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.1.4">
+              <summary>3.1.4 Agent &amp; RAG Deployment Architectures</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Managed Agent Options &amp; Lifecycle Status</span>
+                  <ul>
+                    <li><strong>Amazon Bedrock Agents Classic</strong> <em>(Action Groups &amp; Collaborators)</em>:
+                      <ul>
+                        <li><em>Lifecycle Note:</em> Entered maintenance mode and closed to new AWS accounts on <strong>July 30, 2026</strong> (existing accounts continue operating without a forced cutoff), while remaining heavily represented on MLA-C02 exam scenarios alongside open agent protocols.</li>
+                        <li><strong>Action Groups:</strong> Define tools via <strong>OpenAPI schemas</strong> (multi-endpoint REST APIs) or <strong>Function Details</strong> (structured parameter lists). Execute backend integrations via <strong>AWS Lambda</strong>, or select <strong>Return of Control (ROC)</strong> to pass structured tool parameters back to the client application for local/browser/firewall-internal execution.</li>
+                        <li><strong>Multi-Agent Collaboration:</strong> Pair a <strong>Supervisor Agent</strong> with domain-focused <strong>Collaborator Agents</strong> when tool counts grow large or tasks span distinct business domains.</li>
+                        <li><strong>Safe Promotion:</strong> Point production callers to a <strong>versioned Agent Alias</strong> rather than <code>TSTALIASID</code> (the mutable working draft).</li>
+                      </ul>
+                    </li>
+                    <li><strong>Amazon Bedrock AgentCore</strong> <em>(Current Enterprise Agent Platform)</em>:
+                      <ul>
+                        <li><strong>AgentCore Runtime:</strong> Framework-agnostic serverless microVM hosting with per-session isolation (supports Strands Agents, LangGraph, CrewAI, or custom code across any FM) and native <strong>MCP (Model Context Protocol)</strong> and <strong>A2A (Agent-to-Agent)</strong> server endpoints.</li>
+                        <li><strong>AgentCore Gateway:</strong> Centralizes outbound OAuth/IAM auth, rate limits, semantic tool discovery, and tool aggregation across <strong>MCP targets</strong> (note: HTTP <code>AgentCore Runtime</code> targets route individually by path without capability merging and cannot join MCP-typed gateways).</li>
+                        <li><strong>AgentCore Identity, Memory &amp; Policy:</strong> Provides workload/OAuth identity, managed short- and long-term session memory, and deterministic rule enforcement combining <strong>Bedrock Guardrails</strong> signals inside <strong>AgentCore Policy</strong>.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Troubleshooting &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>Lambda Invocation <code>AccessDenied</code> from Bedrock Agent:</strong> Aside from the Agent's IAM service role, the target Lambda function requires a <strong>resource-based permission policy</strong> allowing <code>bedrock.amazonaws.com</code> to call <code>lambda:InvokeFunction</code> (scoped via <code>AWS:SourceArn</code> / <code>AWS:SourceAccount</code>).</li>
+                    <li><strong>VPC Hairpinning for Client-Side Actions:</strong> Building complex inbound tunnels so a cloud Lambda can trigger a user-session UI prompt or local device action—use <strong>Return of Control (ROC)</strong> instead.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 3.2">
+        <summary>Task 3.2: Provision and Configure Resources Based on Existing Architecture</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="3.2.1">
+              <summary>3.2.1 Infrastructure as Code (IaC) &amp; Private VPC Networking</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">IaC Tool Selection</span>
+                  <ul>
+                    <li><strong>AWS CloudFormation:</strong> Declarative YAML/JSON stack provisioning with Change Sets, drift detection, and direct integration into <strong>AWS Service Catalog</strong> governance portfolios.</li>
+                    <li><strong>AWS CDK:</strong> Programmatic IaC (Python, TypeScript, Java) offering reusable L2/L3 constructs, loops, unit assertions, and least-privilege IAM grant helpers that synthesize to CloudFormation templates.</li>
+                    <li><strong>Amazon SageMaker Projects:</strong> Turnkey MLOps project scaffolding inside SageMaker Studio (backed by <strong>AWS Service Catalog</strong> or custom S3 CloudFormation templates) that provisions standardized Git repositories, SageMaker Pipelines, Model Registry groups, and CI/CD deployment stages in one action.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Private VPC Networking Rules (Keeping Traffic Off the Public Internet)</span>
+                  <ul>
+                    <li><strong>Gateway VPC Endpoints</strong> <em>(no hourly/data charge; route-table based)</em>: Use for <strong>Amazon S3</strong> and <strong>Amazon DynamoDB</strong>.</li>
+                    <li><strong>Interface VPC Endpoints (AWS PrivateLink)</strong> <em>(ENI-based with Security Groups)</em>: Provision for <code>sagemaker.api</code>, <code>sagemaker.runtime</code>, <code>bedrock</code>, <code>bedrock-runtime</code>, <code>bedrock-agent-runtime</code>, Amazon ECR (<code>ecr.api</code> + <code>ecr.dkr</code>), CloudWatch Logs (<code>logs</code>), KMS, and STS.</li>
+                    <li><strong>SageMaker Network Isolation (<code>EnableNetworkIsolation=True</code>):</strong> Blocks <strong>all</strong> inbound/outbound internet and AWS service API network access from the training or inference container after SageMaker finishes downloading model/input artifacts.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Troubleshooting &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>Private VPC Container Pull Hangs:</strong> Pulling ECR containers inside an isolated private subnet requires <code>ecr.api</code> (auth/control), <code>ecr.dkr</code> (manifest pull), <strong>and</strong> the <strong>S3 Gateway VPC Endpoint</strong> (because ECR stores underlying image layers in S3), plus outbound TCP <code>443</code> allowed in the Security Group.</li>
+                    <li><strong>CloudFormation Serverless Auto Scaling Gap:</strong> Application Auto Scaling for <strong>SageMaker Serverless Inference Provisioned Concurrency</strong> is not natively supported in CloudFormation—apply scaling targets via AWS CLI/SDK or a CloudFormation Custom Resource.</li>
+                    <li><strong>SageMaker Projects Missing in Studio:</strong> Ensure the admin associated the <strong>AWS Service Catalog portfolio</strong> with the user's SageMaker Studio IAM execution role.</li>
+                    <li class="inline-trap"><strong>NAT Gateway Trap:</strong> When an exam prompt mandates that <em>"traffic must not traverse the public internet,"</em> eliminate answers routing through a NAT Gateway + Internet Gateway; pick <strong>VPC Gateway Endpoints (S3/DynamoDB) + Interface VPC Endpoints (AWS PrivateLink)</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.2.2">
+              <summary>3.2.2 Bedrock Knowledge Bases Provisioning &amp; Syncing</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Vector Store &amp; Ingestion Configuration</span>
+                  <ul>
+                    <li><strong>Managed vs. Customer-Managed KBs:</strong>
+                      <ul>
+                        <li><strong>Bedrock Managed Knowledge Base:</strong> AWS operates storage, parsing, hybrid search, and reranking automatically (queried via <code>managedSearchConfiguration</code>).</li>
+                        <li><strong>Customer-Managed Vector Stores:</strong> Choose <strong>OpenSearch Serverless</strong> (serverless hybrid BM25 + vector search), <strong>Aurora PostgreSQL (<code>pgvector</code>)</strong> (relational SQL joins + ACID parity), <strong>Amazon S3 Vectors</strong> (low-cost, massive-scale semantic RAG storage; semantic-only behind Bedrock KBs), or <strong>Amazon Neptune Analytics</strong> (GraphRAG multi-hop entity traversal).</li>
+                      </ul>
+                    </li>
+                    <li><strong>Document Sync Methods:</strong>
+                      <ul>
+                        <li><strong><code>StartIngestionJob</code>:</strong> Batch/scheduled incremental sync across S3 buckets (up to 5 buckets/data sources) or native connectors (SharePoint, Confluence, Salesforce, Web Crawler).</li>
+                        <li><strong><code>IngestKnowledgeBaseDocuments</code> / <code>DeleteKnowledgeBaseDocuments</code> (Direct Ingestion):</strong> Low-latency, event-driven insertion or removal of individual documents and inline metadata without scanning an entire data source.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Troubleshooting &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>OpenSearch Serverless Metadata Filtering Failures:</strong> Pre-created OpenSearch Serverless vector indexes <strong>require the <code>faiss</code> engine</strong> to support Bedrock Knowledge Base metadata pre-filtering; legacy <code>nmslib</code> indexes reject metadata filters and require recreating the index and Knowledge Base. On OpenSearch Managed Clusters, ensure filterable text attributes include a <code>.keyword</code> subfield and <code>AMAZON_BEDROCK_METADATA</code> is mapped as <code>text</code> (not <code>object</code>) to avoid <code>ValidationException: Rewrite first</code> errors.</li>
+                    <li><strong>Sidecar Filename &amp; Reserved Prefixes:</strong> Sidecar metadata files must match the full object name including extension (<code>report.pdf.metadata.json</code>). Metadata attribute keys starting with <code>x-amz-bedrock</code> are reserved by AWS in customer-managed KBs. In Aurora <code>pgvector</code>, pre-create target metadata columns (or map a single indexed JSONB metadata column) prior to syncing.</li>
+                    <li><strong>Concurrent Sync Collisions:</strong> Do not submit <code>IngestKnowledgeBaseDocuments</code> and <code>StartIngestionJob</code> requests against the same data source simultaneously; avoid firing <code>StartIngestionJob</code> per file on bulk S3 uploads (debounce/schedule via EventBridge instead).</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 3.3">
+        <summary>Task 3.3: Implement Automated Orchestration and CI/CD Pipelines</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="3.3.1">
+              <summary>3.3.1 CI/CD Toolchain &amp; Safe Rollout Strategies</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">AWS Developer Tools Mapping</span>
+                  <ul>
+                    <li><strong>AWS CodeConnections</strong> <em>(formerly CodeStar Connections)</em>: Managed app/OAuth integration linking <strong>GitHub, GitLab, or Bitbucket</strong> repositories to CodePipeline and CodeBuild without long-lived personal access tokens.</li>
+                    <li><strong>AWS CodeCommit:</strong> AWS-native Git repository service (returned to full General Availability for new and existing accounts in November 2025)—pick when compliance requires keeping Git repositories strictly within your AWS account and IAM perimeter.</li>
+                    <li><strong>AWS CodeBuild:</strong> Ephemeral build/test runner (<code>buildspec.yml</code>) for container builds, unit/lint tests, security scans, and triggering SageMaker pipeline definitions.</li>
+                    <li><strong>AWS CodePipeline (V2 preferred):</strong> Release orchestrator supporting branch/tag/file-path Git filters, pipeline variables, and Manual Approval gates (V2 bills per action execution minute rather than V1's monthly active-pipeline fee).</li>
+                    <li><strong>AWS CodeDeploy:</strong> Blue/green and canary deployments for <strong>EC2, ECS, and AWS Lambda</strong> application backends <em>(does not manage SageMaker inference endpoints)</em>.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">SageMaker Endpoint Update Strategies</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Rollout Strategy</th><th>Mechanism</th><th>Traffic Behavior</th><th>Best Fit</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>All-at-Once</strong></td><td>Deployment Guardrails (<code>BlueGreenUpdatePolicy</code> -&gt; <code>ALL_AT_ONCE</code>)</td><td>Shifts full live traffic to the green fleet in one step, monitors during baking period, then terminates blue fleet.</td><td>Fast cutovers in dev/staging or low-risk updates needing automated alarm rollback.</td></tr>
+                        <tr><td><strong>Canary</strong></td><td>Deployment Guardrails (<code>BlueGreenUpdatePolicy</code> -&gt; <code>CANARY</code>)</td><td>Routes one small fixed canary slice (e.g., 10%) to green for the baking period, then shifts remaining traffic.</td><td>Catching regressions quickly with limited blast radius before full promotion.</td></tr>
+                        <tr><td><strong>Linear</strong></td><td>Deployment Guardrails (<code>BlueGreenUpdatePolicy</code> -&gt; <code>LINEAR</code>)</td><td>Shifts traffic in equal stepped increments (e.g., 20% every N minutes) with baking validation at each interval.</td><td>High-traffic, latency-sensitive production endpoints requiring gradual load warm-up.</td></tr>
+                        <tr><td><strong>Shadow Testing</strong></td><td>Inference Experiments (<code>CreateInferenceExperiment</code> -&gt; <code>ShadowMode</code>)</td><td>Production serves live callers while SageMaker asynchronously mirrors a sample of requests to the shadow variant.</td><td>Pre-release production validation without returning candidate outputs to end users.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Rollback Prerequisites &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>CloudWatch Alarms Required for Auto-Rollback:</strong> SageMaker Blue/Green Deployment Guardrails trigger automatic rollback to the warm blue fleet <strong>only</strong> when one or more CloudWatch Alarms (<code>ModelLatency</code>, <code>Invocation5XXErrors</code>, <code>Invocation4XXErrors</code>, etc.) are configured in <code>AutoRollbackConfiguration</code> and enter <code>ALARM</code> state during deployment or the <code>MaximumExecutionTimeoutInSeconds</code> / baking window.</li>
+                    <li class="inline-trap"><strong>CodeDeploy vs. SageMaker Deployment Guardrails Trap:</strong> Pick <strong>SageMaker Deployment Guardrails</strong> (<code>DeploymentConfig</code>), not AWS CodeDeploy, when asked to perform canary or linear blue/green traffic shifting on a SageMaker real-time endpoint.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.3.2">
+              <summary>3.3.2 Workflow Orchestration &amp; Automated Retraining</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Service</th><th>Primary Role</th><th>Pick This When... (Official Exam Trigger)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Amazon SageMaker Pipelines</strong></td><td>Purpose-built ML DAG orchestrator</td><td>Workflow centers on ML lifecycle steps (<code>Processing</code> -&gt; <code>Training</code> -&gt; <code>Tuning</code> -&gt; <code>Evaluation</code> -&gt; <code>ConditionStep</code> -&gt; <code>RegisterModel</code>), Python SDK authoring, native Studio DAG visibility, <strong>automatic SageMaker Lineage Tracking</strong>, and <strong>Step Caching</strong> (<code>CacheConfig</code>).</td></tr>
+                      <tr><td><strong>AWS Step Functions</strong> <em>(Standard Workflows)</em></td><td>Cross-service enterprise state machine</td><td>Orchestrating multi-service pipelines mixing Glue, EMR, Bedrock Knowledge Base syncs, DynamoDB, ECS, human callback tokens (<code>.waitForTaskToken</code>), or <code>Distributed Map</code> fan-out with up to <strong>1-year</strong> execution duration and synchronous <code>.sync</code> job integrations.</td></tr>
+                      <tr><td><strong>Amazon EventBridge</strong> <em>(Rules &amp; Scheduler)</em></td><td>Event router &amp; cron trigger</td><td>Routing drift alarms (CloudWatch / Model Monitor), Model Registry state changes, S3 <code>ObjectCreated</code> events, or cron schedules to kick off SageMaker Pipelines or Step Functions.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Troubleshooting &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>Step Caching (<code>CacheConfig</code>):</strong> Enable on SageMaker Pipeline steps with an ISO-8601 <code>ExpireAfter</code> window so unchanged inputs/parameters reuse prior outputs instead of re-billing compute.</li>
+                    <li><strong>Avoid Long-Running Polling Inside Lambda:</strong> While AWS Lambda expanded event function timeouts up to 30 minutes (with 15 minutes remaining the initialization ceiling and standard exam limit), multi-hour training, tuning, or Glue jobs should be orchestrated via <strong>SageMaker Pipelines</strong> or <strong>Step Functions Standard Workflows</strong> using <code>.sync</code> service integrations rather than holding a Lambda invocation open.</li>
+                    <li><strong>Step Functions Express vs. Standard:</strong> <strong>Express Workflows</strong> cap at <strong>5 minutes</strong> execution duration (suited for high-rate short streaming/API micro-orchestration); multi-minute or multi-hour ML training pipelines require <strong>Standard Workflows</strong> (up to 1 year).</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="3.3.3">
+              <summary>3.3.3 Model &amp; Prompt Versioning Governance</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Centralized Governance Mapping</span>
+                  <ul>
+                    <li><strong>Amazon SageMaker Model Registry:</strong> Groups iterative ML releases under a <strong>Model Package Group</strong>, records container images + <code>model.tar.gz</code> S3 URIs, attaches evaluation metrics, Clarify bias/explainability artifacts, and <strong>SageMaker Model Cards</strong>, and controls deployment promotion via <code>ModelApprovalStatus</code> (<code>PendingManualApproval</code>, <code>Approved</code>, <code>Rejected</code>).
+                      <ul>
+                        <li><em>Cross-Account Promotion:</em> Attach a <strong>resource-based policy</strong> to the Model Package Group (alongside cross-account ECR, S3, and KMS key permissions) so staging/production accounts deploy approved packages from a shared ML build account.</li>
+                      </ul>
+                    </li>
+                    <li><strong>Amazon Bedrock Prompt Management &amp; Agent Aliases:</strong> Version prompt templates (<code>{{variables}}</code> + model/inference variants) as immutable numbered Prompt Version ARNs, and pair them with versioned <strong>Bedrock Agent Aliases</strong> so environment promotions and rollbacks remain deterministic without hardcoding prompts in application source code.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">SageMaker Projects EventBridge Approval State Transitions</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th><code>ModelApprovalStatus</code> Transition</th><th>Automated CI/CD Pipeline Action (Standard SageMaker MLOps Template)</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><code>PendingManualApproval</code> -&gt; <code>Approved</code></td><td>EventBridge triggers deployment pipeline to roll out the newly approved model version.</td></tr>
+                        <tr><td><code>PendingManualApproval</code> -&gt; <code>Rejected</code></td><td>No deployment triggered.</td></tr>
+                        <tr><td><code>Rejected</code> -&gt; <code>Approved</code></td><td>EventBridge triggers deployment pipeline to deploy that newly approved model version.</td></tr>
+                        <tr><td><strong><code>Approved</code> -&gt; <code>Rejected</code></strong></td><td><strong>Triggers automated rollback deployment of the latest remaining <code>Approved</code> model version</strong> in the Model Package Group.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong><code>Approved</code> -&gt; <code>Rejected</code> Rollback Behavior:</strong> Flipping a currently deployed model package from <code>Approved</code> to <code>Rejected</code> in standard SageMaker Project CI/CD architectures does not delete the endpoint or stall silently—it triggers redeployment of the most recent prior <code>Approved</code> version.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>

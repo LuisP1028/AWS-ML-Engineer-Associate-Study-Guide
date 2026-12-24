@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Domain 4: Operating, Monitoring, and Securing ML and AI Solutions // MLA-C02 Study Guide</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ctext x='2' y='13' fill='%2300ff41' font-family='monospace' font-size='13'%3E%3E%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+</head>
+<body>
+  <div class="dither-layer"></div>
+  <div class="scanlines"></div>
+  <div class="container standalone-domain">
+    <nav class="standalone-nav">
+      <a class="back-link" href="index.html">[&lt;&lt; BACK TO INDEX]</a>
+      <span class="exam-tag">MLA-C02 // DOMAIN 4 [24%]</span>
+    </nav>
+    <h1 class="domain-page-title">Domain 4: Operating, Monitoring, and Securing ML and AI Solutions [24%]</h1>
+    <div class="part-content">
+      <div class="callout scope-note">
+        <span class="callout-badge">[SCOPE NOTE]</span>
+        <p><strong>Scope &amp; Variability Note:</strong> Quotas, rescan windows, pricing savings ceilings, and service lifecycle rules in the tables below reflect typical AWS defaults and vary by AWS Region, foundation model version, and account settings.</p>
+      </div>
+      <details class="section" data-task="Task 4.1">
+        <summary>Task 4.1: Monitor ML and AI Model Inference and Performance</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="4.1.1">
+              <summary>4.1.1 Traditional ML Drift &amp; Quality Monitoring</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Monitor Type</th><th>AWS Tool</th><th>Ground Truth Required?</th><th>Pick This When... (Official Exam Trigger)</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>Data Quality</strong></td><td>SageMaker Model Monitor</td><td><strong>No</strong></td><td>Detecting live input feature distribution shifts, missing values, or schema/type violations against a baseline <code>statistics.json</code> and <code>constraints.json</code>.</td></tr>
+                      <tr><td><strong>Model Quality</strong></td><td>SageMaker Model Monitor</td><td><strong>Yes</strong> <em>(S3 ground truth)</em></td><td>Tracking live predictive degradation (accuracy, F1, AUC, precision/recall, RMSE) by joining captured predictions with delayed ground truth labels.</td></tr>
+                      <tr><td><strong>Bias Drift</strong></td><td>SageMaker Clarify (<code>ModelBiasMonitor</code>)</td><td><strong>Yes</strong> <em>(S3 ground truth)</em></td><td>Detecting post-training demographic/facet prediction disparities (<code>DPPL</code>, <code>DI</code>, etc.) as live traffic evolves.</td></tr>
+                      <tr><td><strong>Feature Attribution Drift</strong></td><td>SageMaker Clarify (<code>ModelExplainabilityMonitor</code>)</td><td><strong>No</strong></td><td>Detecting shifts in live feature importance rankings (<strong>Kernel SHAP / NDCG score</strong>) relative to a baseline dataset without waiting for ground truth labels.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">AWS Mechanics, Prerequisites &amp; Lifecycle Status</span>
+                  <ul>
+                    <li><strong>Data Capture Prerequisite:</strong> Enable <code>DataCaptureConfig</code> on Real-Time Endpoints (or <code>DataCaptureConfig</code> / <code>BatchDataCaptureConfig</code> with <code>BatchTransformInput</code> on Batch Transform jobs) to record inference inputs and outputs to S3 prior to scheduling monitors.</li>
+                    <li><strong><code>InferenceId</code> Ground Truth Join:</strong> Model Quality and Model Bias monitors join captured endpoint predictions with S3 ground truth labels using the client-supplied <code>InferenceId</code> passed to <code>InvokeEndpoint</code> (falling back to SageMaker's generated <code>eventId</code> if omitted). Configure monitoring schedule <strong><code>StartOffset</code> and <code>EndOffset</code></strong> windows when ground truth labels arrive hours or days later.</li>
+                    <li><strong>Automated Retraining Loop:</strong> Monitors emit <code>constraint_violations</code> metrics to <strong>Amazon CloudWatch</strong> -&gt; trigger a <strong>CloudWatch Alarm</strong> -&gt; route via <strong>Amazon EventBridge</strong> -&gt; launch a <strong>SageMaker Pipeline</strong> for retraining.</li>
+                    <li><strong>2026 Lifecycle Caveat:</strong> Amazon SageMaker Model Monitor (like managed Clarify) is closed to new AWS accounts while remaining supported for existing accounts with no new features planned; greenfield accounts typically run open-source drift checks inside SageMaker Processing / CloudWatch, though all four monitor distinctions remain active MLA-C02 exam topics.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>CloudWatch Infrastructure Metrics vs. Silent Drift:</strong> Standard endpoint metrics (<code>Invocations</code>, <code>ModelLatency</code>, <code>CPUUtilization</code>) confirm container health, not statistical drift or accuracy decay—pick <strong>Model Monitor</strong> for input/accuracy drift.</li>
+                    <li><strong>Scheduling Model Quality Without Labels:</strong> When ground truth labels are unavailable (or delayed by months), only <strong>Data Quality</strong> and <strong>Feature Attribution (SHAP) Drift</strong> monitors can evaluate live traffic immediately.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.1.2">
+              <summary>4.1.2 GenAI &amp; FM Observability</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Tool Selection</span>
+                  <ul>
+                    <li><strong>CloudWatch <code>AWS/Bedrock</code> Runtime Metrics:</strong> Real-time operational metrics and alarms covering token consumption, latency, errors, and quota throttling.</li>
+                    <li><strong>Amazon CloudWatch Generative AI Observability:</strong> Turnkey operational console for Bedrock invocations and agent workloads—surfaces session counts, <strong>P95/P99 latency</strong>, token volume, throttling, and trace waterfalls without assembling custom dashboards.</li>
+                    <li><strong>Scheduled Amazon Bedrock Model Evaluations:</strong> Periodic programmatic or <strong>LLM-as-a-judge</strong> evaluation runs to detect silent answer-quality, grounding (<code>Faithfulness</code>), or toxicity regressions when API calls still return <code>HTTP 200</code>.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Critical <code>AWS/Bedrock</code> Metric Accounting Rules</span>
+                  <ul>
+                    <li><strong>Core Metrics:</strong> <code>TimeToFirstToken</code> (ms, streaming responsiveness), <code>InvocationLatency</code> (end-to-end ms), <code>InputTokenCount</code>, <code>OutputTokenCount</code>, <code>Invocations</code>, <code>InvocationThrottles</code>, <code>InvocationClientErrors</code> (4xx), and <code>InvocationServerErrors</code> (5xx).</li>
+                    <li><strong>Throttling Exclusion Rule:</strong> Throttled requests (<code>HTTP 429</code>) publish to <strong><code>InvocationThrottles</code></strong> and are <strong>excluded</strong> from <code>Invocations</code>, <code>InvocationClientErrors</code>, and <code>InvocationServerErrors</code>. Alarms watching only 4xx/5xx error counts miss quota throttling.</li>
+                    <li><strong>Dimensionless Pre-Routing Errors:</strong> Requests rejected <em>before</em> model routing publish to the <strong>dimensionless</strong> <code>AWS/Bedrock</code> metric series (without a <code>ModelId</code> dimension). Filtering error alarms strictly by <code>ModelId</code> misses pre-routing failures.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Average Latency vs. Tail Streaming UX:</strong> Mean <code>InvocationLatency</code> hides multi-step chain stalls—track <strong>P95/P99 percentiles</strong> alongside <strong><code>TimeToFirstToken</code></strong> for interactive streaming apps.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.1.3">
+              <summary>4.1.3 Agent Performance &amp; Coordination Monitoring</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Official AWS Decision Rules</span>
+                  <ul>
+                    <li><strong>Step-Level Distributed Tracing:</strong> Pair <strong>Amazon Bedrock AgentCore Observability</strong> (<code>bedrock-agentcore</code> CloudWatch namespace) with <strong>CloudWatch GenAI Observability / Application Signals, AWS X-Ray, and OpenTelemetry (OTel)</strong> to trace reasoning turns, memory lookups, tool calls, and collaborator handoffs (portable to OTel backends such as Datadog, Grafana Cloud, or Elastic).</li>
+                    <li><strong>Proactive Multi-Agent Anomaly Detection (<code>AGENTSEC06-BP04</code>):</strong> Apply <strong>CloudWatch Anomaly Detection</strong> and composite alarms over inter-agent message rates, per-pair error rates, tool invocation counts, and X-Ray/Application Signals service-map topologies to flag systemic coordination drift rather than inspecting broken traces one by one.</li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Failure Diagnosis &amp; Containment Hierarchy</span>
+                  <ul>
+                    <li><strong>Tool Invocation Failures:</strong> Check span status codes—<code>401</code> (missing/expired credentials in AgentCore Identity or Secrets Manager), <code>403</code> (IAM execution role or Lambda resource-policy denial), <code>400</code> (malformed tool schema arguments)—and cap retry loops.</li>
+                    <li><strong>Truncated Streaming:</strong> Inspect OTel/X-Ray stream spans, verify <code>max_tokens</code> (<code>stopReason: max_tokens</code>), and check client/gateway idle stream timeouts.</li>
+                    <li><strong>Silent Quality Loops &amp; Containment:</strong> Agents caught in repetitive tool loops return <code>HTTP 200</code> on individual FM calls while burning tokens. Enforce per-session step/token budgets (backed by <code>AgentCore Runtime</code>'s <strong>15-minute idle</strong> and <strong>8-hour total runtime</strong> session ceilings), pause intake via feature flags, route ambiguous actions to human approval, or revoke the agent's IAM role session for an immediate stop.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 4.2">
+        <summary>Task 4.2: Optimize and Manage Infrastructure Costs and Performance</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="4.2.1">
+              <summary>4.2.1 Compute, Instance Families, Spot Training &amp; Endpoint Autoscaling</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">AWS ML Instance Family Decision Matrix</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>Instance Family</th><th>Primary Workload Fit</th><th>AWS Silicon / Compiler Notes</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>CPU (<code>C</code>, <code>M</code>, <code>R</code>)</strong></td><td>Classical tabular ML (XGBoost, Linear Learner, Scikit-learn) and CPU-bound preprocessing.</td><td>Lowest hourly cost when GPU parallelism is unnecessary.</td></tr>
+                        <tr><td><strong>GPU <code>P</code> (<code>P4d</code>, <code>P5</code>, <code>P5e</code>)</strong></td><td>Large-scale distributed deep learning / FM pre-training and high-bandwidth multi-GPU LLM serving.</td><td>NVIDIA Tensor Core GPUs with NVLink/NVSwitch + EFA networking.</td></tr>
+                        <tr><td><strong>GPU <code>G</code> (<code>G5</code>, <code>G6</code>, <code>G6e</code>)</strong></td><td>Cost-effective single- or small-multi-GPU inference, computer vision, and LoRA/PEFT fine-tuning.</td><td>Balanced GPU VRAM per dollar for mid-sized models.</td></tr>
+                        <tr><td><strong>AWS Inferentia (<code>Inf2</code>)</strong></td><td><strong>Cost-optimized, high-throughput deep learning &amp; FM inference</strong> at scale.</td><td>Requires ahead-of-time (AOT) graph compilation via the <strong>AWS Neuron SDK</strong> (<code>neuronx-cc</code>).</td></tr>
+                        <tr><td><strong>AWS Trainium (<code>Trn1</code>, <code>Trn2</code>)</strong></td><td><strong>Cost-optimized large-scale deep learning &amp; FM training</strong> (typically ~30–40% price-performance gain over comparable GPUs).</td><td>Uses <strong>AWS Neuron SDK</strong> + NeuronLink. <em>(Note: On standard exam pairs, Trainium = training and Inferentia = inference; <code>Trn2</code> instances/UltraServers also officially support massive multi-billion-parameter FM inference via NxD Inference.)</em></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Inference &amp; Training Optimization Levers</span>
+                  <ul>
+                    <li><strong>Model &amp; Graph Optimization:</strong> Run <strong>SageMaker Inference Recommender</strong> to right-size instance types and concurrency; apply <strong>AOT Compilation</strong> (<code>TensorRT-LLM</code> on NVIDIA GPUs, <code>AWS Neuron SDK</code> on Inferentia/Trainium) for latency reduction without weight precision loss; apply <strong>Quantization</strong> (<code>FP8</code>, <code>INT4-AWQ</code>, <code>INT8-SmoothQuant</code>) to shrink VRAM footprint; or enable <strong>Speculative Decoding</strong> (small draft model + target FM) to accelerate autoregressive token generation.</li>
+                    <li><strong>Managed Spot Training (<code>EnableManagedSpotTraining=True</code>):</strong> Cuts interruptible training compute costs by <strong>up to 90%</strong>.
+                      <ul>
+                        <li><em>Configuration Rules:</em> Set <code>MaxWaitTimeInSeconds &gt;= MaxRuntimeInSeconds</code> and configure <code>CheckpointConfig</code> (<code>LocalPath="/opt/ml/checkpoints"</code>, <code>S3Uri</code>). Your training script must detect and reload the latest checkpoint (model + optimizer state) on startup. Managed Spot does not fall back to On-Demand automatically, and jobs using SageMaker built-in algorithms without checkpointing cap <code>MaxWaitTimeInSeconds</code> at <strong>3,600 seconds (1 hour)</strong>.</li>
+                      </ul>
+                    </li>
+                    <li><strong>SageMaker Endpoint Autoscaling:</strong>
+                      <ul>
+                        <li><strong>Target Tracking:</strong> Default for smooth proportional scaling. Use <code>SageMakerVariantInvocationsPerInstance</code> on traditional endpoints, and high-resolution sub-minute concurrency metrics (<strong><code>ConcurrentRequestsPerModel</code></strong> or <strong><code>ConcurrentRequestsPerCopy</code></strong> / <code>SageMakerInferenceComponentInvocationsPerCopy</code>) on streaming GenAI endpoints and Inference Components.</li>
+                        <li><strong>Step Scaling:</strong> Pair with CloudWatch alarms for sharp burst jumps (and required to wake Inference Components from <code>0</code> copies). Tune shorter <strong><code>ScaleOutCooldown</code></strong> (e.g., 180–300s) to absorb spikes quickly and longer <strong><code>ScaleInCooldown</code></strong> (e.g., 300–600s) to prevent premature scale-in flapping.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Spot Instances on Real-Time Endpoints:</strong> SageMaker Managed Spot applies only to <strong>Training jobs</strong>, not hosted Real-Time Inference endpoints.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.2.2">
+              <summary>4.2.2 FM Inference Cost Optimization</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Bedrock Cost Lever</th><th>Pick This When... (Official Exam Trigger)</th><th>Key Constraints &amp; Gotchas</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>On-Demand</strong> <em>(Standard / Flex / Priority)</em></td><td>Bursty, unpredictable, or low-to-moderate traffic needing pay-per-token billing with no idle hourly commitment.</td><td>Use <strong>Flex Tier</strong> for latency-tolerant background jobs at lower token cost.</td></tr>
+                      <tr><td><strong>Provisioned Throughput</strong> <em>(or Reserved Tier)</em></td><td>Steady, high-utilization traffic requiring predictable TPM/latency capacity—or custom Bedrock models needing dedicated units.</td><td>Under-utilized model units cost more than On-Demand due to hourly/monthly commitments.</td></tr>
+                      <tr><td><strong>Bedrock Batch Inference</strong></td><td>Asynchronous offline bulk scoring over S3 <code>.jsonl</code> files at discounted token pricing.</td><td>Does not support Prompt Caching or low-latency interactive responses.</td></tr>
+                      <tr><td><strong>Prompt Caching</strong> (<code>cachePoint</code> / <code>cache_control</code>)</td><td>Requests repeatedly share long static prefixes (system instructions, tool schemas, reference docs, few-shot examples)—up to <strong>90% lower cached-token cost</strong> and <strong>up to 85% lower latency</strong> on large repeated prefixes.</td><td><strong>On-Demand only.</strong> Requires token-for-token exact prefix match evaluated in <strong><code>tools</code> -&gt; <code>system</code> -&gt; <code>messages</code></strong> order. Default <strong>5-min sliding TTL</strong> (optional <strong>1-hr TTL</strong> on select supported models; throws <code>ValidationException</code> on unsupported models). Below-minimum prefixes skip caching silently.</td></tr>
+                      <tr><td><strong>Cross-Region Inference</strong> <em>(Inference Profiles)</em></td><td>Absorbing regional burst spikes and raising effective On-Demand throughput ceilings across Regions without buying dedicated units.</td><td>Compatible with Prompt Caching, though spillover requests routed to a different Region incur a <strong>cache miss / fresh cache write</strong> in that Region.</td></tr>
+                      <tr><td><strong>Intelligent Prompt Routing</strong></td><td>Mixed-complexity workloads where simple prompts can route to a smaller/cheaper model and harder reasoning prompts to a larger model.</td><td>Pairs <strong>two models within the same model family</strong> (one designated as the baseline <strong>fallback model</strong>) governed by a response-quality-difference threshold with no extra router fee.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Cost Attribution &amp; Exam Traps</span>
+                  <ul>
+                    <li><strong>Tenant Cost Tracking:</strong> Wrap base models or inference profiles in <strong>Application Inference Profiles</strong> with cost-allocation tags per team/tenant and monitor via <strong>AWS Budgets</strong>.</li>
+                    <li><strong>Dynamic Prefix Poisoning:</strong> Injecting timestamps, user IDs, or non-deterministic JSON tool ordering <em>before</em> a <code>cachePoint</code> invalidates that checkpoint and every downstream checkpoint (<code>cacheReadInputTokens = 0</code>). Keep dynamic user input after the final <code>cachePoint</code>, and warm the cache with one initial request before fanning out parallel calls.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+      <details class="section" data-task="Task 4.3">
+        <summary>Task 4.3: Secure ML and AI Workloads and Model Endpoints</summary>
+        <div class="section-content">
+          <div class="tree-root">
+            <details class="nested-accordion" data-topic="4.3.1">
+              <summary>4.3.1 CI/CD Code &amp; Container Image Security</summary>
+              <div class="nested-content">
+                <ul>
+                  <li><strong>Amazon Inspector (Unified Vulnerability &amp; Code Scanning):</strong>
+                    <ul>
+                      <li><strong>Amazon ECR Enhanced Scanning:</strong> Continuous vulnerability monitoring across OS packages, language dependencies, and container image configs (<code>Sbomgen</code>). Re-scans automatically when new CVEs publish within the configured re-scan window (<strong><code>7 days</code> default</strong> for newly activated accounts as of October 2026; configurable across <code>3, 7, 14, 30, 60, 90, 180 days</code>, plus <code>Lifetime</code> on push date)—prefer over ECR Basic Scanning (scan-on-push/manual only).</li>
+                      <li><strong>AWS Lambda &amp; EC2 Scanning:</strong> Standard dependency scanning (auto-enabled on Inspector activation) plus opt-in <strong>Lambda code scanning</strong> (powered by Amazon Q) and agentless/SSM EC2 &amp; AMI scanning.</li>
+                      <li><strong>Amazon Inspector Code Security (Opt-In SAST, SCA &amp; IaC):</strong> Scans first-party ML application source code, third-party libraries, and IaC templates via GitHub / GitHub Enterprise / GitLab integrations and suggests automated remediation PRs.</li>
+                    </ul>
+                  </li>
+                  <li><strong>Amazon CodeGuru Lifecycle &amp; Exam Wording Note:</strong> AWS discontinued <strong>Amazon CodeGuru Security</strong> on <strong>November 20, 2025</strong>, consolidating modern repository and Lambda code scanning into <strong>Amazon Inspector Code Security</strong> and <strong>Amazon Q Developer</strong>. On older exam phrasing contrasting <em>CodeGuru</em> vs. <em>Inspector</em>, map source-code static review to CodeGuru/Inspector Code Security and <strong>ECR Docker image / OS CVE scanning</strong> strictly to <strong>Amazon Inspector</strong>.</li>
+                  <li class="inline-trap"><strong>Exam Trap:</strong> Activating Amazon Inspector automatically enables EC2, ECR, and Lambda standard scanning, whereas <strong>Inspector Code Security</strong>, <strong>Lambda code scanning</strong>, and <strong>machine image scanning</strong> require explicit opt-in activation.</li>
+                </ul>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.3.2">
+              <summary>4.3.2 IAM Least Privilege &amp; Bedrock API Key Governance</summary>
+              <div class="nested-content">
+                <div class="table-wrap">
+                  <table class="crt-table">
+                    <thead>
+                      <tr><th>Credential Mechanism</th><th>Pick This When...</th><th>Security &amp; Governance Mechanics</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr><td><strong>IAM Roles (Temporary Credentials + SigV4)</strong></td><td><strong>Production default</strong> for EC2, ECS, EKS, Lambda, SageMaker execution roles, Step Functions, and Bedrock Agents/Knowledge Bases.</td><td>Short-lived STS tokens, automatic rotation, cryptographic SigV4 request signing (secret key is not sent over the wire), and fine-grained resource/condition scoping.</td></tr>
+                      <tr><td><strong>Bedrock Short-Term API Keys</strong> <em>(Bearer Token)</em></td><td>Local developer exploration or third-party tools requiring <code>Authorization: Bearer</code> headers when SigV4 SDKs are unavailable.</td><td>Generated client-side using pre-signed SigV4; inherits caller session permissions and expires with the session (<strong>max 12 hours</strong>). Creation is local (no CloudTrail creation event); usage logs to CloudTrail.</td></tr>
+                      <tr><td><strong>Bedrock Long-Term API Keys</strong> <em>(Service-Specific Credentials)</em></td><td>Narrow non-production integrations unable to refresh short-term tokens <em>(avoid in production workloads)</em>.</td><td>Tied to an IAM User (<code>iam:CreateServiceSpecificCredential</code>, max <strong>2 keys per user</strong>), configurable 1-day to indefinite expiration. Both creation and usage log to CloudTrail.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Least-Privilege &amp; Organization Guardrails</span>
+                  <ul>
+                    <li><strong>Role Separation &amp; Confused Deputy Defense:</strong> Define separate IAM execution roles per lifecycle stage (data prep, training, hosting, Bedrock Agent, Knowledge Base), scope <code>s3:GetObject</code>/<code>PutObject</code> and <code>bedrock:InvokeModel</code> to explicit resource ARNs, and include <code>aws:SourceAccount</code> and <code>aws:SourceArn</code> conditions on service trust policies.</li>
+                    <li><strong>Console API Key Policy Pitfall:</strong> One-click long-term API key creation in the Bedrock console provisions a dedicated IAM user attached to <code>AmazonBedrockLimitedAccess</code> (which allows broad Bedrock management actions such as modifying guardrails)—replace it with a scoped inference-only policy.</li>
+                    <li><strong>Org-Wide Bearer Key Controls:</strong> API key calls require <code>bedrock:CallWithBearerToken</code> (and <code>bedrock-mantle:CallWithBearerToken</code> where applicable) and record <code>additionalEventData.callWithBearerToken: true</code> in CloudTrail. Deny <code>bedrock:CallWithBearerToken</code> in an AWS Organizations <strong>SCP</strong> to block bearer keys org-wide, govern key lifetimes with <code>iam:ServiceSpecificCredentialAgeDays</code>, and audit active user credentials via <strong>AWS Config</strong>.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.3.3">
+              <summary>4.3.3 Private Networking, KMS Encryption &amp; Auditing</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">Private VPC &amp; Encryption Controls</span>
+                  <ul>
+                    <li><strong>Zero-Public-Internet VPC Topology:</strong> Run SageMaker jobs, Studio spaces, and endpoints in private subnets without public IPs; attach <strong>Gateway VPC Endpoints</strong> (no hourly fee) for <strong>S3</strong> and <strong>DynamoDB</strong>, and <strong>Interface VPC Endpoints (AWS PrivateLink)</strong> for <code>sagemaker.api</code>, <code>sagemaker.runtime</code>, <code>bedrock</code>, <code>bedrock-runtime</code>, <code>bedrock-agent-runtime</code>, <code>ecr.api</code>, <code>ecr.dkr</code>, <code>logs</code>, <code>kms</code>, and <code>sts</code>. Turn on <code>EnableNetworkIsolation=True</code> for air-gapped containers and <strong>inter-container traffic encryption</strong> (<code>EnableInterContainerTrafficEncryption=True</code>) for distributed multi-node training.</li>
+                    <li><strong>AWS KMS Customer Managed Keys (CMKs):</strong> Choose CMKs over AWS-owned/AWS-managed keys when compliance requires custom key policies, cross-account artifact sharing, scheduled rotation control, or immediate revocation across S3, EBS, SageMaker volumes, Bedrock custom/imported models, Knowledge Bases, Guardrails, and Agent sessions.
+                      <ul>
+                        <li><em>Dual Permission Requirement:</em> Decryption/encryption with a CMK requires explicit permission (<code>kms:Decrypt</code>, <code>kms:GenerateDataKey</code>) in <strong>both</strong> the caller's IAM policy and the KMS Key Policy.</li>
+                      </ul>
+                    </li>
+                  </ul>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Auditing &amp; Troubleshooting Trio</span>
+                  <div class="table-wrap">
+                    <table class="crt-table">
+                      <thead>
+                        <tr><th>AWS Service</th><th>Question It Answers</th><th>ML / GenAI Security Use Case</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td><strong>AWS CloudTrail</strong></td><td><strong>"Who called which AWS API, when, and from where?"</strong></td><td>Auditing IAM <code>AccessDenied</code> errors, endpoint/model deletions, <code>CreateServiceSpecificCredential</code> calls, and S3 object data events.</td></tr>
+                        <tr><td><strong>AWS Config</strong></td><td><strong>"How was this resource configured over time, and is it compliant?"</strong></td><td>Detecting configuration drift (unencrypted S3 buckets/EBS volumes, notebooks with direct internet enabled, active IAM service-specific credentials) and triggering Systems Manager auto-remediation.</td></tr>
+                        <tr><td><strong>Amazon CloudWatch Logs</strong></td><td><strong>"What happened inside the container or FM invocation at runtime?"</strong></td><td>Inspecting training/endpoint container <code>stdout</code>/<code>stderr</code> tracebacks and <strong>Bedrock Model Invocation Logs</strong> (prompt/response payloads, token counts, guardrail trace assessments).</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <ul>
+                    <li><strong>Audit Analytics &amp; 2026 CloudTrail Lake Note:</strong> Stream CloudTrail trails to CloudWatch Logs / EventBridge for real-time security alarms and query archived S3 trail logs with <strong>Amazon Athena</strong>. Note that <strong>AWS CloudTrail Lake</strong> closed to new customers on <strong>May 31, 2026</strong> (existing customers retain support with critical fixes, while AWS directs new unified audit/operational analytics toward <strong>Amazon CloudWatch</strong>; standard CloudTrail Trails and Insights remain unaffected).</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+            <details class="nested-accordion" data-topic="4.3.4">
+              <summary>4.3.4 Responsible AI &amp; Safeguards (Amazon Bedrock Guardrails)</summary>
+              <div class="nested-content">
+                <div class="subsection">
+                  <span class="subsection-title">The 6 Configurable Safeguard Policies</span>
+                  <p><em>(Configurable independently across user inputs and model responses, including natural language and <strong>code-domain</strong> inputs/outputs)</em></p>
+                  <ol>
+                    <li><strong>Content Filters:</strong> Severity-tiered blocking for hate, insults, sexual content, violence, misconduct, <strong>Prompt Attacks</strong> (prompt injections, jailbreaks, prompt leakage), and harmful/malicious code injection patterns.</li>
+                    <li><strong>Denied Topics:</strong> Natural-language topic definitions + example phrases blocking out-of-bounds subjects (such as personalized investment, legal, or medical advice).</li>
+                    <li><strong>Word Filters:</strong> Exact-match blocking for managed profanity lists, competitor names, or restricted internal terms.</li>
+                    <li><strong>Sensitive Information Filters:</strong> <code>BLOCK</code> or <code>MASK</code> (anonymize) standard PII entities (including PII embedded inside code structures) and custom <strong>Regex</strong> patterns.</li>
+                    <li><strong>Contextual Grounding Checks:</strong> Scores <strong>Grounding</strong> (claims supported by retrieved RAG source text) and <strong>Relevance</strong> (response addresses the user prompt) to filter unstructured RAG hallucinations.</li>
+                    <li><strong>Automated Reasoning Checks:</strong> Validates FM responses mathematically against formal logical rules extracted from domain policy documents—detects logical hallucinations, surfaces unstated assumptions, and suggests rule-compliant corrections for deterministic policy enforcement (e.g., mortgage underwriting or HR eligibility rules).</li>
+                  </ol>
+                </div>
+                <div class="subsection">
+                  <span class="subsection-title">Cross-Model &amp; Cross-Account Enforcement</span>
+                  <ul>
+                    <li><strong>Decoupled <code>ApplyGuardrail</code> API:</strong> Evaluates arbitrary text/images against a pinned numbered Guardrail version without invoking a Bedrock FM—enabling identical policy enforcement in front of <strong>SageMaker endpoints</strong>, <strong>third-party external FMs</strong>, offline dataset screening jobs, and <strong>Bedrock AgentCore</strong> / Strands agents.</li>
+                    <li><strong>Cross-Account Safeguards:</strong> Security teams can enforce centralized baseline guardrails across organizational units and member accounts via <strong>AWS Organizations Bedrock guardrail policies</strong>, layered alongside account-specific guardrails.</li>
+                  </ul>
+                </div>
+                <div class="subsection exam-trap-box">
+                  <span class="subsection-title trap-badge">[EXAM TRAP] Exam Traps</span>
+                  <ul>
+                    <li><strong>Contextual Grounding vs. Automated Reasoning:</strong> Pick <strong>Contextual Grounding</strong> to verify faithfulness against retrieved RAG passages; pick <strong>Automated Reasoning Checks</strong> when outputs must satisfy formal, deterministic business logic rules with auditable mathematical verification.</li>
+                    <li><strong>Guardrails vs. IAM / Tenant ACLs:</strong> Bedrock Guardrails moderate content, PII, and topics—they do not replace IAM roles, KMS grants, or vector-store metadata ACLs for enforcing tenant data authorization.</li>
+                  </ul>
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</body>
+</html>
